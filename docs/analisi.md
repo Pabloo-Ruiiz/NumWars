@@ -1,6 +1,8 @@
 # Análisis del enunciado
 
 > Basado en [enunciat.md](enunciat.md). Este documento explica **qué hay que hacer y por qué**, y lo convierte en una lista de tareas.
+>
+> **Nota:** este análisis se escribió antes de la propuesta del juego y describe lo que pide el enunciado (2 jugadores). El diseño definitivo, que añade un modo de 4 jugadores como ampliación y sustituye el borrador de base de datos de la sección 4, está en [NumWars - Proposta i Disseny.md](NumWars%20-%20Proposta%20i%20Disseny.md).
 
 ## 1. Qué se pide, en una frase
 

@@ -22,13 +22,14 @@ Esta guía divide el proyecto en fases pequeñas. Cada paso tiene, según haga f
 | 0 | Repositorio limpio y cuentas creadas | GitHub, Supabase, Vercel |
 | 1 | Vitest, estructura de carpetas y hook de tests | — |
 | 2 | Lógica del juego con 100 % de cobertura | — |
-| 3 | Modo entrenamiento local jugable | — |
+| 3 | Modo entrenamiento local jugable y lógica adaptada a 2 y 4 jugadores | — |
 | 4 | Diseño base, router y páginas vacías | — |
 | 5 | Proyecto Supabase, esquema y RLS | Supabase |
 | 6 | Cliente HTTP y autenticación sin SDK | Supabase |
 | 7 | Lobby, salas y rànquing | Supabase |
 | 8 | Realtime por WebSocket | Supabase |
-| 9 | Partida multijugador completa | Supabase |
+| 9 | Partida multijugador completa en modo Duel | Supabase |
+| 9b | Modo Tots contra tots (4 jugadores) en multijugador | Supabase |
 | 10 | Despliegue y CI/CD | Vercel, GitHub |
 | 11 | Pulido: responsive, accesibilidad, animaciones | — |
 | 12 | README, capturas y ensayo de la demo | Todos |
@@ -145,6 +146,26 @@ Crea una página de entrenamiento local (src/views/training.js) que use la lógi
 
 **Tú (manual):** juega varias partidas. Fíjate en si 90 s es poco o mucho, si conquistar es demasiado fácil y si el desgaste se entiende. Si cambias algún valor, pide: «cambia X a Y en el código, en los tests y en la propuesta».
 
+### 3.2 Adaptar la lógica a los dos modos (Duel y Tots contra tots)
+
+La versión 1.2 de la propuesta añade un modo de 4 jugadores en un tablero 9 × 9. Las fases 2 y 3 se escribieron para 2 jugadores en 7 × 7 (`BOARD_SIZE` fijo, `BLUE` y `ORANGE`), así que conviene generalizar la lógica **ahora**, antes de que el resto del proyecto dependa de ella. La interfaz multijugador de 4 jugadores llega más tarde (fase 9b).
+
+**Prompt:**
+```
+Lee las secciones 1 (Modes de joc), 3, 5, 12 y 13 de docs/NumWars - Proposta i Disseny.md (versión 1.2). Adapta src/game/ para que funcione con los dos modos sin cambiar las reglas de movimiento:
+- getModeConfig(mode) para 'duel' (7x7, blue y orange en (0,0) y (6,6), 90 s) y 'ffa' (9x9, blue (0,0), purple (0,8), orange (8,8), pink (8,0), 120 s)
+- el tablero guarda size y players; todas las funciones usan board.size en lugar de BOARD_SIZE fijo (índice row * size + col, isInside, fromIndex)
+- createBoard(mode, rng): simetría de 180° en duel y de 90° en ffa
+- calculateScore para los jugadores de la partida, rankPlayers (no eliminados por puntos, eliminados por orden inverso de eliminación, posiciones compartidas) y determineWinner con eliminaciones múltiples, último superviviente y empate en la posición 1
+Antes de tocar nada, enséñame el plan y qué tests existentes cambian. Mantén los tests del duel y añade los de ffa de la sección 13. 100% de cobertura.
+
+Después añade a la página de entrenamiento un selector de modo (1 rival en 7x7 o 3 rivales estáticos en 9x9). Haz commit.
+```
+
+**Comprueba:** `npm run coverage` sigue al 100 % y en el entrenamiento puedes jugar en los dos tableros.
+
+**Tú (manual):** juega algunas partidas en 9 × 9. Fíjate en si 120 s es suficiente para llegar a los rivales.
+
 ---
 
 ## Fase 4 · Diseño base y router
@@ -153,7 +174,7 @@ Crea una página de entrenamiento local (src/views/training.js) que use la lógi
 
 **Prompt:**
 ```
-Crea src/styles/ con los tokens de la sección 7 de la propuesta como variables CSS (colores, tipografías, espaciado, radios), estilos base, botones, tarjetas y formularios. Carga Space Grotesk e Inter. Aplica el diseño a la página de entrenamiento siguiendo el mockup de escritorio de la sección 9 (marcadores blau / temps / taronja, tablero central, paneles laterales). Respeta prefers-reduced-motion. Haz commit.
+Crea src/styles/ con los tokens de la sección 7 de la propuesta como variables CSS (colores de las cuatro facciones, tipografías, espaciado, radios), estilos base, botones, tarjetas y formularios. Carga Space Grotesk e Inter. Aplica el diseño a la página de entrenamiento siguiendo el mockup de escritorio de la sección 9 (marcadores blau / temps / taronja, tablero central, paneles laterales). Respeta prefers-reduced-motion. Haz commit.
 ```
 
 ### 4.2 Router y páginas
@@ -192,10 +213,11 @@ Crea .env.example con VITE_SUPABASE_URL y VITE_SUPABASE_KEY sin valores reales, 
 
 **Prompt:**
 ```
-Escribe supabase/schema.sql con el modelo de la sección 11 de la propuesta: tablas profiles, games y cells, restricciones (coordenadas 0-6, energía 1-15, owner válido, status válido), índices, una vista ranking calculada a partir de las partidas finished (victorias, derrotas, empates, partidas) y políticas RLS:
+Escribe supabase/schema.sql con el modelo de la sección 11 de la propuesta (versión 1.2, con los dos modos): tablas profiles, games, game_players y cells, restricciones (mode duel/ffa con su board_size y max_players, seat 0-3 único por partida, color válido, coordenadas entre 0 y board_size - 1, energía 1-15, owner válido, status válido), índices, una vista ranking por modo calculada a partir de game_players de las partidas finished (victorias, derrotas, empates, partidas) y políticas RLS:
 - profiles: lectura pública para usuarios autenticados, cada uno modifica solo el suyo
-- games: lectura de las partidas waiting para todos los autenticados; crear la propia; unirse solo si está waiting; modificar solo si eres jugador
-- cells: lectura y modificación solo por los jugadores de esa partida
+- games: lectura de las partidas waiting para todos los autenticados; crear la propia; modificar solo si eres jugador
+- game_players: lectura para autenticados; cada uno inserta y borra solo su propia fila mientras la partida está waiting y no está llena; los jugadores de la partida pueden escribir el resultado
+- cells: lectura y modificación solo por los jugadores de esa partida (los que están en game_players)
 Añade cells a la publicación supabase_realtime. Comenta cada política explicando qué protege. No apliques nada todavía: enséñame el SQL y explícamelo.
 ```
 
@@ -236,17 +258,18 @@ Después conecta las vistas /login y /registre (formularios con labels, errores 
 **Prompt:**
 ```
 Implementa src/api/games.js con la API REST /rest/v1 (PostgREST) usando http.js:
-- listWaitingGames (status waiting, de menos de 10 minutos, sin las mías)
-- createGame: crea la partida y sus 49 casillas con createBoard en una sola petición
-- joinGame: PATCH con filtro status=eq.waiting que fija el jugador naranja, status playing, starts_at (ahora + 5 s según la hora del servidor) y ends_at; si no actualiza ninguna fila, la sala ya estaba llena
-- getGame y getCells
-- getRanking desde la vista ranking
-Tests con fetch simulado: URLs y filtros correctos, sala llena, errores. 100% de cobertura.
+- listWaitingGames (status waiting, de menos de 10 minutos, sin las mías, con su modo y ocupación)
+- createGame(mode): crea la partida, la fila del anfitrión en game_players (seat 0) y sus 49 u 81 casillas con createBoard en una sola petición
+- joinGame: inserta mi fila en game_players con el siguiente seat libre (en duel solo los seats 0 y 2); si la restricción única falla porque otro jugador lo ha cogido a la vez, reintenta con el siguiente; si ocupo el último seat, PATCH a games con filtro status=eq.waiting que fija status playing, starts_at (ahora + 5 s según la hora del servidor) y ends_at según la duración del modo
+- leaveGame: borra mi fila mientras la sala está waiting
+- getGame, getPlayers y getCells
+- getRanking(mode) desde la vista ranking
+Tests con fetch simulado: URLs y filtros correctos, conflicto de seat, sala llena, último jugador que inicia la partida, errores. 100% de cobertura.
 
-Después conecta la página principal (sección 8): salas disponibles con botón unirse, crear partida, resumen del rànquing, estados de carga, vacío y error. Y la página /ranking completa (sección 10). Haz commit.
+Después conecta la página principal (sección 8): salas disponibles con modo, ocupación y botón unirse, botón de crear partida Duel (el botón de Tots contra tots se añade en la fase 9b), resumen del rànquing, estados de carga, vacío y error. Y la página /ranking completa con las pestañas por modo (sección 10). Haz commit.
 ```
 
-**Tú (manual):** abre dos navegadores (uno normal y otro en incógnito) con dos usuarios distintos. Crea una sala con uno y únete con el otro. Comprueba en **Table Editor** que `games` y `cells` tienen los datos correctos.
+**Tú (manual):** abre dos navegadores (uno normal y otro en incógnito) con dos usuarios distintos. Crea una sala con uno y únete con el otro. Comprueba en **Table Editor** que `games`, `game_players` y `cells` tienen los datos correctos.
 
 ---
 
@@ -318,6 +341,32 @@ Si algo falla, describe a Claude Code exactamente qué hiciste y qué viste.
 
 ---
 
+## Fase 9b · Modo Tots contra tots (4 jugadores)
+
+Haz esta fase **solo cuando el duel funcione bien en multijugador**. El duel es lo que pide el enunciado; el modo de 4 jugadores es una ampliación. Si vas justo de tiempo, sáltala y pasa a la fase 10.
+
+**Tú (manual):** comenta con el profesor que vas a añadir un modo de 4 jugadores como ampliación, ya que el enunciado habla de 2.
+
+**Prompt:**
+```
+Implementa el modo Tots contra tots en multijugador según las secciones 5, 8, 9, 10 y 12 de la propuesta (versión 1.2). La lógica de src/game/ ya soporta los dos modos (fase 3.2) y la API de salas ya maneja seats (fase 7). Antes de escribir código, enséñame el plan.
+- Lobby: botón "Tots contra tots" que crea una sala de 4 y muestra la ocupación (1/4, 2/4...) en tiempo real; poder salir de la sala mientras espera
+- Partida: tablero 9x9, marcadores de los cuatro jugadores alrededor del reloj, panel de clasificación en directo, jugador eliminado que no puede mover pero sigue viendo la partida
+- Eliminaciones: PATCH de eliminated_at con filtro eliminated_at=is.null
+- Cierre: al llegar a ends_at o quedar un solo jugador, PATCH de games con status=eq.playing y, quien lo consiga, escribe final_position y final_score en game_players con rankPlayers
+- Panel de resultado con la clasificación del 1 al 4
+Tests de la parte de API nuevos o ampliados (eliminación única, cierre único, escritura de resultados), 100% de cobertura. Haz commit.
+```
+
+**Tú (manual):** necesitas cuatro sesiones a la vez: por ejemplo, Chrome normal, Chrome incógnito, otro navegador y el móvil, cada uno con un usuario distinto (o pide ayuda a compañeros). Prueba:
+- que la partida empieza solo cuando entra el cuarto jugador;
+- que un jugador eliminado ve el resto de la partida y no puede mover;
+- que la partida acaba cuando solo queda uno;
+- que la clasificación final y el rànquing de 4 jugadores son correctos y se guardan una sola vez;
+- que una sala de duel y una de 4 jugadores pueden funcionar a la vez.
+
+---
+
 ## Fase 10 · Despliegue y CI/CD
 
 ### 10.1 Configuración para Vercel
@@ -349,7 +398,7 @@ Haz estos prompts solo cuando todo lo anterior funcione.
 
 **Prompt (responsive):**
 ```
-Revisa todas las páginas en anchos de 375, 768 y 1280 px según la tabla de la sección 9: tablero cuadrado sin scroll horizontal, controles de al menos 44 px cuando quepan, paneles bajo el tablero en pantallas medianas y ayuda plegable en móvil. Haz commit.
+Revisa todas las páginas en anchos de 375, 768 y 1280 px según la tabla de la sección 9, con los dos tableros (7x7 y 9x9): tablero cuadrado sin scroll horizontal, marcadores de 4 jugadores en 2x2 en móvil, controles de al menos 44 px cuando quepan, paneles bajo el tablero en pantallas medianas y ayuda plegable en móvil. Haz commit.
 ```
 
 **Prompt (accesibilidad):**
@@ -372,7 +421,7 @@ Añade animaciones cortas (120-200 ms) al cambio de propietario, al desgaste y a
 
 **Prompt:**
 ```
-Reescribe README.md con lo que pide el enunciado: descripción del juego y enlaces (Vercel y repositorio), cómo ejecutarlo en local con .env.example, estructura de la base de datos (con especial detalle en cómo se guardan las partidas y las casillas y por qué una fila por casilla), reglas del juego, cómo se han testeado las funciones del juego y la comunicación (qué se simula y qué casos se cubren), el proceso CI/CD y la limitación conocida de validar las reglas en el cliente. Usa como base docs/NumWars - Proposta i Disseny.md, pero describe lo que realmente está implementado, no lo que se propuso. Haz commit.
+Reescribe README.md con lo que pide el enunciado: descripción del juego y de sus dos modos (Duel 1 vs 1 y Tots contra tots, indicando que el segundo es una ampliación del enunciado) y enlaces (Vercel y repositorio), cómo ejecutarlo en local con .env.example, estructura de la base de datos (con especial detalle en cómo se guardan las partidas, los jugadores de cada partida y las casillas, y por qué una fila por casilla), reglas del juego, cómo se han testeado las funciones del juego y la comunicación (qué se simula y qué casos se cubren), el proceso CI/CD y la limitación conocida de validar las reglas en el cliente. Usa como base docs/NumWars - Proposta i Disseny.md, pero describe lo que realmente está implementado, no lo que se propuso. Haz commit.
 ```
 
 ### 12.2 Capturas

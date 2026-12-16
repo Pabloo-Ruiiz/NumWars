@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Proyecto de clase (DWEC, 2º GS): un juego multijugador en tiempo real estilo **.io** con un tablero de números tipo 2048, para 2 jugadores, sin turnos.
+Proyecto de clase (DWEC, 2º GS): un juego multijugador en tiempo real estilo **.io** con un tablero de números tipo 2048, sin turnos. Tiene dos modos: **Duel** (1 vs 1, tablero 7 × 7), que es el que pide el enunciado, y **Tots contra tots** (4 jugadores, tablero 9 × 9), como ampliación. Las reglas de movimiento son las mismas en los dos; la lógica de `src/game/` no debe suponer un tamaño de tablero ni un número de jugadores fijos.
 
 **El enunciado completo está en [docs/enunciat.md](docs/enunciat.md). Léelo antes de diseñar o implementar cualquier cosa.**
 
