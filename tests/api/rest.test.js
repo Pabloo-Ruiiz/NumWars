@@ -410,3 +410,12 @@ describe('token y configuración', () => {
     expect(lastCall().headers.apikey).toBe(config.key)
   })
 })
+
+describe('columnas de tablas embebidas', () => {
+  it('acepta filtros sobre tabla.columna', async () => {
+    respond([])
+    await client.select(TABLE.GAME_PLAYERS, { filters: { 'games.status': eq('waiting') } })
+    expect(lastCall().params.get('games.status')).toBe('eq.waiting')
+    await expect(client.select(TABLE.GAMES, { filters: { 'a.b.c': eq(1) } })).rejects.toThrow(/columna/)
+  })
+})

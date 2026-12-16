@@ -1,12 +1,26 @@
 // Página principal / lobby (sección 8): crear partida, salas en espera y resumen del ranking.
-// Vista vacía: las salas y el ranking llegarán con la comunicación con Supabase.
 
 import { auth } from '../api/auth.js'
+import { games } from '../api/games.js'
 import { escapeHtml } from './dom.js'
 import { mountTabs } from './tabs.js'
 import '../styles/pages.css'
 
-export function mountLobby(outlet) {
+// Sin Realtime todavía (fase 8): el lobby se actualiza solo cada cierto tiempo.
+const POLL_MS = 10_000
+const RANKING_SUMMARY = 5
+
+const MODE_SHORT = { duel: 'Duel 1 vs 1', ffa: 'Tots contra tots' }
+
+function statusBlock(kind, text, { retry = false } = {}) {
+  return `
+    <div class="empty${kind === 'error' ? ' empty--error' : ''}" ${kind === 'error' ? 'role="alert"' : ''}>
+      <p>${escapeHtml(text)}</p>
+      ${retry ? '<button type="button" class="btn btn--secondary btn--small" data-retry>Reintentar</button>' : ''}
+    </div>`
+}
+
+export function mountLobby(outlet, { navigate }) {
   const user = auth.getUser()
   outlet.innerHTML = `
     <section class="page lobby">
@@ -17,11 +31,15 @@ export function mountLobby(outlet) {
         </div>
         <div class="lobby__create">
           <button type="button" class="btn btn--primary" data-create="duel">+ Duel 1 vs 1</button>
-          <button type="button" class="btn btn--primary" data-create="ffa">+ Tots contra tots</button>
         </div>
       </header>
 
-      <p class="page__notice" data-notice aria-live="polite"></p>
+      <p class="page__notice" data-notice role="status" aria-live="polite"></p>
+
+      <section class="card lobby__mine" aria-labelledby="mine-title" data-mine-card hidden>
+        <h2 class="card__title" id="mine-title">Tus salas</h2>
+        <ul class="rooms" data-mine></ul>
+      </section>
 
       <div class="lobby__grid">
         <section class="card" aria-labelledby="rooms-title">
@@ -29,10 +47,7 @@ export function mountLobby(outlet) {
             <h2 class="card__title" id="rooms-title">Salas disponibles</h2>
             <button type="button" class="btn btn--secondary btn--small" data-refresh>Actualizar</button>
           </div>
-          <div class="empty">
-            <p>No hay salas esperando rivales.</p>
-            <p class="muted">Crea una y comparte el enlace para que se unan.</p>
-          </div>
+          <div data-rooms aria-live="polite" aria-busy="true"></div>
         </section>
 
         <section class="card" aria-labelledby="ranking-title">
@@ -45,28 +60,232 @@ export function mountLobby(outlet) {
                 aria-controls="lobby-ranking" data-tab="ffa">4J</button>
             </div>
           </div>
-          <div class="empty" id="lobby-ranking" role="tabpanel">
-            <p data-ranking-empty>Todavía no hay partidas de duel.</p>
-          </div>
+          <div id="lobby-ranking" role="tabpanel" aria-labelledby="ranking-title" data-ranking></div>
           <a class="btn btn--secondary btn--block" href="/ranking">Ver ranking</a>
         </section>
       </div>
     </section>`
 
   const notice = outlet.querySelector('[data-notice]')
+  const roomsBox = outlet.querySelector('[data-rooms]')
+  const mineCard = outlet.querySelector('[data-mine-card]')
+  const mineList = outlet.querySelector('[data-mine]')
+  const rankingBox = outlet.querySelector('[data-ranking]')
+  const refreshButton = outlet.querySelector('[data-refresh]')
+
+  let alive = true
+  let busy = false // creando, uniéndose o saliendo: no se repinta encima
+  let rankingMode = 'duel'
+  let myRooms = new Map() // id → sala, para detectar cuándo empieza
+  let pollTimer = null
+
   const say = (text) => {
     notice.textContent = text
   }
 
-  outlet.querySelectorAll('[data-create]').forEach((button) =>
-    button.addEventListener('click', () =>
-      say('Crear salas estará disponible cuando conectemos con Supabase.'),
-    ),
-  )
-  outlet.querySelector('[data-refresh]').addEventListener('click', () => say('No hay salas nuevas.'))
+  // ---- Salas disponibles -------------------------------------------------
 
-  const emptyText = outlet.querySelector('[data-ranking-empty]')
-  mountTabs(outlet.querySelector('.tabs'), (tab) => {
-    emptyText.textContent = `Todavía no hay partidas de ${tab === 'duel' ? 'duel' : 'tots contra tots'}.`
+  function renderRooms(rooms) {
+    if (!rooms.length) {
+      roomsBox.innerHTML = `
+        <div class="empty">
+          <p>No hay salas esperando rivales.</p>
+          <p class="muted">Crea una y espera a que alguien se una.</p>
+        </div>`
+      return
+    }
+    roomsBox.innerHTML = `
+      <ul class="rooms">
+        ${rooms
+          .map(
+            (room) => `
+          <li class="room">
+            <span class="room__host">${escapeHtml(room.hostName ?? 'Jugador')}</span>
+            <span class="room__mode">${MODE_SHORT[room.mode]}</span>
+            <span class="room__occupancy" aria-label="${room.players} de ${room.maxPlayers} jugadores">${room.occupancy}</span>
+            <button type="button" class="btn btn--primary btn--small" data-join="${escapeHtml(room.id)}"
+              aria-label="Unirse a la sala de ${escapeHtml(room.hostName ?? 'Jugador')}">Unirse</button>
+          </li>`,
+          )
+          .join('')}
+      </ul>`
+  }
+
+  function renderMine(rooms) {
+    mineCard.hidden = rooms.length === 0
+    mineList.innerHTML = rooms
+      .map(
+        (room) => `
+        <li class="room">
+          <span class="room__host">Esperando rivales…</span>
+          <span class="room__mode">${MODE_SHORT[room.mode]}</span>
+          <span class="room__occupancy" aria-label="${room.players} de ${room.maxPlayers} jugadores">${room.occupancy}</span>
+          <button type="button" class="btn btn--secondary btn--small" data-leave="${escapeHtml(room.id)}">Salir</button>
+        </li>`,
+      )
+      .join('')
+  }
+
+  // Si una de mis salas deja de estar en espera es que se ha llenado: a la partida.
+  async function checkStarted(previous, current) {
+    for (const id of previous.keys()) {
+      if (current.has(id)) continue
+      try {
+        const game = await games.getGame(id)
+        if (alive && game.status === 'playing') {
+          navigate(`/partida/${game.id}`)
+          return true
+        }
+      } catch {
+        // Ya no es visible (la he abandonado): nada que hacer.
+      }
+    }
+    return false
+  }
+
+  async function loadRooms({ quiet = false } = {}) {
+    if (!quiet) {
+      roomsBox.setAttribute('aria-busy', 'true')
+      roomsBox.innerHTML = statusBlock('loading', 'Cargando salas…')
+    }
+    refreshButton.disabled = true
+    try {
+      const [rooms, mine] = await Promise.all([games.listWaitingGames(), games.listMyWaitingGames()])
+      if (!alive || busy) return
+      const current = new Map(mine.map((room) => [room.id, room]))
+      if (await checkStarted(myRooms, current)) return
+      myRooms = current
+      renderMine(mine)
+      renderRooms(rooms)
+    } catch (error) {
+      if (!alive) return
+      if (!quiet) roomsBox.innerHTML = statusBlock('error', `No se han podido cargar las salas. ${error.message}`, { retry: true })
+    } finally {
+      if (alive) {
+        roomsBox.setAttribute('aria-busy', 'false')
+        refreshButton.disabled = false
+      }
+    }
+  }
+
+  // ---- Ranking resumido --------------------------------------------------
+
+  let rankingRequest = 0
+  async function loadRanking(mode) {
+    const request = ++rankingRequest
+    rankingBox.setAttribute('aria-busy', 'true')
+    rankingBox.innerHTML = statusBlock('loading', 'Cargando ranking…')
+    try {
+      const entries = await games.getRanking(mode, { limit: RANKING_SUMMARY })
+      if (!alive || request !== rankingRequest) return
+      rankingBox.innerHTML = entries.length
+        ? `<ol class="ranking-mini">
+            ${entries
+              .map(
+                (entry) => `
+              <li class="ranking-mini__item${entry.userId === user.id ? ' is-me' : ''}">
+                <span class="ranking-mini__pos">${entry.position}.</span>
+                <span class="ranking-mini__name">${escapeHtml(entry.username)}${entry.userId === user.id ? ' <span class="muted">(tú)</span>' : ''}</span>
+                <span class="ranking-mini__wins" aria-label="${entry.wins} victorias">${entry.wins}</span>
+              </li>`,
+              )
+              .join('')}
+          </ol>`
+        : statusBlock('empty', `Todavía no hay partidas de ${MODE_SHORT[mode]}.`)
+    } catch (error) {
+      if (!alive || request !== rankingRequest) return
+      rankingBox.innerHTML = statusBlock('error', `No se ha podido cargar el ranking. ${error.message}`, { retry: true })
+    } finally {
+      if (alive && request === rankingRequest) rankingBox.setAttribute('aria-busy', 'false')
+    }
+  }
+
+  // ---- Acciones ------------------------------------------------------------
+
+  // Bloquea un botón mientras dura la acción y muestra el texto de carga.
+  async function withButton(button, loadingText, action) {
+    const label = button.textContent
+    busy = true
+    button.disabled = true
+    button.textContent = loadingText
+    try {
+      return await action()
+    } finally {
+      busy = false
+      if (button.isConnected) {
+        button.disabled = false
+        button.textContent = label
+      }
+    }
+  }
+
+  outlet.querySelector('[data-create]').addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    say('')
+    try {
+      await withButton(button, 'Creando…', () => games.createGame(button.dataset.create))
+      if (!alive) return
+      say('Sala creada. Esperando rivales: la partida empezará en cuanto se llene.')
+      await loadRooms({ quiet: true })
+    } catch (error) {
+      if (alive) say(`No se ha podido crear la sala. ${error.message}`)
+    }
   })
+
+  roomsBox.addEventListener('click', async (event) => {
+    if (event.target.closest('[data-retry]')) return loadRooms()
+    const button = event.target.closest('[data-join]')
+    if (!button) return
+    say('')
+    try {
+      const result = await withButton(button, 'Uniéndote…', () => games.joinGame(button.dataset.join))
+      if (!alive) return
+      if (result.game.status === 'playing') return navigate(`/partida/${result.game.id}`)
+      say('Te has unido a la sala. La partida empezará en cuanto se llene.')
+    } catch (error) {
+      if (alive) say(error.message)
+    }
+    if (alive) loadRooms({ quiet: true })
+  })
+
+  mineList.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-leave]')
+    if (!button) return
+    say('')
+    try {
+      await withButton(button, 'Saliendo…', () => games.leaveGame(button.dataset.leave))
+      if (!alive) return
+      myRooms.delete(button.dataset.leave)
+      say('Has salido de la sala.')
+    } catch (error) {
+      if (alive) say(error.message)
+    }
+    if (alive) loadRooms({ quiet: true })
+  })
+
+  refreshButton.addEventListener('click', () => loadRooms())
+  rankingBox.addEventListener('click', (event) => {
+    if (event.target.closest('[data-retry]')) loadRanking(rankingMode)
+  })
+
+  mountTabs(outlet.querySelector('.tabs'), (mode) => {
+    rankingMode = mode
+    loadRanking(mode)
+  })
+
+  function poll() {
+    pollTimer = setTimeout(async () => {
+      if (!document.hidden && !busy) await loadRooms({ quiet: true })
+      if (alive) poll()
+    }, POLL_MS)
+  }
+
+  loadRooms()
+  loadRanking(rankingMode)
+  poll()
+
+  return () => {
+    alive = false
+    clearTimeout(pollTimer)
+  }
 }

@@ -68,9 +68,11 @@ export function inList(values) {
 // ---------------------------------------------------------------------------
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/
+// Una columna puede ser de una tabla embebida: games.status.
+const COLUMN = /^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/
 
-function checkName(kind, name) {
-  if (typeof name !== 'string' || !IDENTIFIER.test(name)) {
+function checkName(kind, name, pattern = IDENTIFIER) {
+  if (typeof name !== 'string' || !pattern.test(name)) {
     throw new TypeError(`Nombre de ${kind} no válido: ${name}`)
   }
 }
@@ -110,7 +112,7 @@ function parseCount(headers) {
 function buildQuery(filters = {}) {
   const query = {}
   for (const [column, value] of Object.entries(filters)) {
-    checkName('columna', column)
+    checkName('columna', column, COLUMN)
     query[column] = value
   }
   return query
