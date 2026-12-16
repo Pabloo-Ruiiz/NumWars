@@ -4,6 +4,8 @@ Proyecto de clase (DWEC, 2º GS): un juego multijugador en tiempo real estilo **
 
 **El enunciado completo está en [docs/enunciat.md](docs/enunciat.md). Léelo antes de diseñar o implementar cualquier cosa.**
 
+**La propuesta del juego (NumWars: reglas, modelo de datos, pantallas, diseño visual y plan) está en [docs/NumWars - Proposta i Disseny.md](docs/NumWars%20-%20Proposta%20i%20Disseny.md).** Es la especificación a seguir al implementar.
+
 ## Idioma
 
 - Habla con el usuario en **español**.

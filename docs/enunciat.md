@@ -1,6 +1,7 @@
 # Projecte DWEC – Javascript Vanilla
 
-> Transcripció de l'enunciat original (`Projecte DWEC Javascript Vanilla.pdf`).
+> Transcripció de l'enunciat original: [Projecte DWEC Javascript Vanilla.pdf](Projecte%20DWEC%20Javascript%20Vanilla.pdf).
+> Anàlisi dels requisits i pla de treball: [analisi.md](analisi.md).
 
 ## Introducció
 
