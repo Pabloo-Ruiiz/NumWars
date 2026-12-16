@@ -27,6 +27,27 @@ const routes = [
   { path: '/partida/:id', title: 'Partida', view: mountGame, access: 'private' },
   { path: '/entrenament', title: 'Entrenamiento', view: mountTraining },
 ]
+// Página temporal de depuración de Realtime, solo en desarrollo. Con import() dinámico
+// dentro de import.meta.env.DEV, el build de producción no la incluye.
+if (import.meta.env.DEV) {
+  routes.push({
+    path: '/debug/realtime',
+    title: 'Depuración Realtime',
+    access: 'private',
+    view(outlet, context) {
+      let unmount = null
+      let active = true
+      import('./views/debugRealtime.js').then(({ mountDebugRealtime }) => {
+        if (active) unmount = mountDebugRealtime(outlet, context)
+      })
+      return () => {
+        active = false
+        unmount?.()
+      }
+    },
+  })
+}
+
 const notFound = { path: '*', title: 'Página no encontrada', view: mountNotFound }
 
 function updateMenu() {
