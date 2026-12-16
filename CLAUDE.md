@@ -45,9 +45,9 @@ Mantener la lógica del juego **separada del DOM**, en funciones puras, para pod
 npm run dev       # servidor de desarrollo
 npm run build     # build de producción
 npm run preview   # previsualizar el build
+npm test          # ejecutar los tests (vitest run)
+npm run coverage  # tests + cobertura de src/game y src/api (falla si < 100%)
 ```
-
-Vitest todavía no está instalado. Cuando se instale, añadir los scripts `test` y `coverage` aquí.
 
 ## Notas
 
