@@ -19,7 +19,7 @@ export function renderMenu(header, { path, user, onSignOut }) {
   ).join('')
 
   const account = user
-    ? `<span class="menu__user">${escapeHtml(user.name)}</span>
+    ? `<span class="menu__user">${escapeHtml(user.username)}</span>
        <button type="button" class="btn btn--secondary btn--small" data-sign-out>Salir</button>`
     : `<a class="btn btn--secondary btn--small" href="/login">Iniciar sesión</a>`
 

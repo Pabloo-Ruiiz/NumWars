@@ -1,19 +1,19 @@
 // Página principal / lobby (sección 8): crear partida, salas en espera y resumen del ranking.
 // Vista vacía: las salas y el ranking llegarán con la comunicación con Supabase.
 
-import { getUser } from '../session.js'
+import { auth } from '../api/auth.js'
 import { escapeHtml } from './dom.js'
 import { mountTabs } from './tabs.js'
 import '../styles/pages.css'
 
 export function mountLobby(outlet) {
-  const user = getUser()
+  const user = auth.getUser()
   outlet.innerHTML = `
     <section class="page lobby">
       <header class="page__header lobby__header">
         <div>
           <h1>Juega ahora</h1>
-          <p class="muted">Hola, ${escapeHtml(user.name)}. Crea una sala o únete a una que espere rivales.</p>
+          <p class="muted">Hola, ${escapeHtml(user.username)}. Crea una sala o únete a una que espere rivales.</p>
         </div>
         <div class="lobby__create">
           <button type="button" class="btn btn--primary" data-create="duel">+ Duel 1 vs 1</button>

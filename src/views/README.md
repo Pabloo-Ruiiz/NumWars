@@ -14,6 +14,6 @@ Páginas de la aplicación. Cada vista exporta una función `mountX(outlet, { pa
 
 `menu.js` es el menú superior común, `tabs.js` las pestañas accesibles y `dom.js` utilidades (escapar HTML).
 
-Las rutas se definen en `src/main.js` y las gestiona `src/router.js`. La sesión es de momento **falsa** (`src/session.js`).
+Las rutas se definen en `src/main.js` y las gestiona `src/router.js`. La sesión es la de Supabase Auth (`src/api/auth.js`).
 
 Usan `src/game/` y `src/api/`, pero no contienen lógica del juego. No se testean.

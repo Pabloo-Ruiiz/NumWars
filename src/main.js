@@ -1,6 +1,6 @@
 import './styles/index.css'
 import { createRouter } from './router.js'
-import { getUser, isAuthenticated, onSessionChange, signOut } from './session.js'
+import { auth } from './api/auth.js'
 import { renderMenu } from './views/menu.js'
 import { mountLogin, mountRegister } from './views/auth.js'
 import { mountLobby } from './views/lobby.js'
@@ -31,15 +31,24 @@ const notFound = { path: '*', title: 'Página no encontrada', view: mountNotFoun
 function updateMenu() {
   renderMenu(header, {
     path: location.pathname,
-    user: getUser(),
-    onSignOut: () => signOut(),
+    user: auth.getUser(),
+    onSignOut: () => auth.signOut(),
   })
 }
 
-const router = createRouter({ routes, notFound, outlet, isAuthenticated, onNavigate: updateMenu })
+const router = createRouter({
+  routes,
+  notFound,
+  outlet,
+  isAuthenticated: () => auth.isAuthenticated(),
+  onNavigate: updateMenu,
+})
 
-// Al iniciar o cerrar sesión se vuelve a resolver la ruta actual (las protegidas
-// redirigen a /login y /login redirige al destino).
-onSessionChange(() => router.refresh())
+// Al iniciar o cerrar sesión (o si caduca) se vuelve a resolver la ruta actual: las
+// protegidas redirigen a /login y /login redirige al destino.
+auth.onChange(() => router.refresh())
 
-router.start()
+// Antes de pintar la primera página se renueva el token si ha caducado; si ya no se
+// puede renovar, la sesión se borra y las rutas protegidas llevan a /login.
+auth.startAutoRefresh()
+auth.getSession().finally(() => router.start())
