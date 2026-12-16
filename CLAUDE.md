@@ -51,5 +51,4 @@ Vitest todavía no está instalado. Cuando se instale, añadir los scripts `test
 
 ## Notas
 
-- Todos los comandos se ejecutan desde la raíz del repositorio. Si aparece una subcarpeta `projecte-vanilla/` vacía, es un resto de la creación con Vite y se puede borrar.
-- El código de `src/` (`counter.js`, etc.) es la plantilla por defecto de Vite y se puede sustituir.
+- Todos los comandos se ejecutan desde la raíz del repositorio.
