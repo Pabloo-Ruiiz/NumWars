@@ -17,7 +17,7 @@ import {
 import { currentTick, effectiveEnergy, materializeCell } from '../game/energy.js'
 import { isAdjacent, validateMove, playMove } from '../game/moves.js'
 import { calculateScore, rankPlayers, determineWinner } from '../game/score.js'
-import '../styles/training.css'
+import '../styles/game.css'
 
 const PLAYER = OWNER.BLUE
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]]
@@ -39,8 +39,7 @@ export function mountTraining(root) {
   root.innerHTML = `
     <div class="game">
       <header class="topbar">
-        <span class="brand">NUMWARS</span>
-        <span class="topbar__title muted">Entrenamiento local</span>
+        <h1 class="topbar__heading">Entrenamiento local</h1>
         <label class="topbar__mode">
           <span class="visually-hidden">Modo de juego</span>
           <select class="select" data-mode>

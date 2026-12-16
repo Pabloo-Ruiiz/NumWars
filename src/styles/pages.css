@@ -1,0 +1,141 @@
+/* Páginas de acceso, lobby, ranking y 404 (secciones 8 y 10). */
+
+/* Login y registro: tarjeta centrada sobre un patrón sutil de la matriz */
+.auth {
+  min-height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--page-margin);
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 46px, rgb(38 54 75 / 0.35) 46px 48px),
+    repeating-linear-gradient(90deg, transparent 0 46px, rgb(38 54 75 / 0.35) 46px 48px);
+}
+
+.auth__card {
+  width: min(100%, 400px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.auth__brand { text-align: center; }
+.auth__title { text-align: center; }
+.auth__notice { font-size: var(--text-xs); text-align: center; }
+.auth__footer { text-align: center; font-size: var(--text-sm); }
+
+/* Lobby */
+.lobby__create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.lobby__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.lobby__grid > .card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.card__header .card__title { margin: 0; }
+
+.empty {
+  padding: var(--space-5);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1023px) {
+  .lobby__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Pestañas */
+.tabs {
+  display: inline-flex;
+  padding: var(--space-1);
+  gap: var(--space-1);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.tabs__tab {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs__tab[aria-selected='true'] {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Tabla del ranking */
+.table-card {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.table th {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table__empty { text-align: center !important; padding: var(--space-6) !important; }
+
+/* 404 */
+.not-found { align-items: center; }
+
+.not-found__card {
+  width: min(100%, 420px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.not-found__code {
+  font-family: var(--font-display);
+  font-size: 4rem;
+  line-height: 1;
+  color: var(--color-error);
+}

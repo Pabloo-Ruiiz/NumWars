@@ -91,3 +91,11 @@
   font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
+
+.btn--small {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  text-decoration: none;
+}
+
+a.btn { text-decoration: none; }

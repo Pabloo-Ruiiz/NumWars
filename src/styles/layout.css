@@ -1,0 +1,110 @@
+/* Armazón de la aplicación: menú superior común y contenedor de páginas. */
+
+.brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  letter-spacing: 0.12em;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-4);
+  top: -100px;
+  z-index: 10;
+}
+
+.skip-link:focus { top: var(--space-2); }
+
+.site-header {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.menu {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-3) var(--page-margin);
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.menu__links {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.menu__link:hover { color: var(--color-text); }
+
+.menu__link[aria-current='page'] {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.menu__account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.menu__user {
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.app-main:focus { outline: none; }
+
+/* Página genérica */
+.page {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--page-margin);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.page__notice:empty { display: none; }
+.page__note { font-size: var(--text-sm); }
+
+@media (max-width: 639px) {
+  .menu {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .menu__links {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .menu__user { display: none; }
+}
