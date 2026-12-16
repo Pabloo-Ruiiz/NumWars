@@ -2,7 +2,7 @@
 // Puntos = territorios propios × 5 + suma de su energía efectiva.
 // Sirve para los dos modos: los jugadores salen de board.players.
 
-import { currentTick, effectiveEnergy } from './energy.js'
+import { cellEnergy, currentTick } from './energy.js'
 
 export const TERRITORY_POINTS = 5
 
@@ -13,12 +13,12 @@ export const TERRITORY_POINTS = 5
 export function calculateScore(board, tick) {
   const totals = Object.fromEntries(board.players.map((player) => [player, { territories: 0, energy: 0 }]))
 
-  for (const cell of board.cells) {
+  board.cells.forEach((cell, index) => {
     const total = totals[cell.owner]
-    if (!total) continue // neutral
+    if (!total) return // neutral
     total.territories++
-    total.energy += effectiveEnergy(cell, tick)
-  }
+    total.energy += cellEnergy(board, Math.floor(index / board.size), index % board.size, tick)
+  })
 
   return Object.fromEntries(
     Object.entries(totals).map(([player, { territories, energy }]) => [

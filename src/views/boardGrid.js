@@ -27,7 +27,9 @@ export function buildBoardGrid(boardEl, size, onActivate) {
       button.setAttribute('role', 'gridcell')
       button.tabIndex = -1
       button.innerHTML =
-        '<span class="cell__mark" aria-hidden="true"></span><span class="cell__value tabular"></span>'
+        '<span class="cell__mark" aria-hidden="true"></span>' +
+        '<span class="cell__special" aria-hidden="true"></span>' +
+        '<span class="cell__value tabular"></span>'
       button.addEventListener('click', () => onActivate(row, col))
       button.addEventListener('focus', () => setActive(row * size + col))
       rowEl.append(button)
@@ -77,8 +79,11 @@ export function buildBoardGrid(boardEl, size, onActivate) {
 
 // Estado visual y accesible de una casilla. La propiedad nunca depende solo del color:
 // hay color de fondo, una marca (B, T, V, R o N) y el nombre del propietario en aria-label.
-export function paintCell(el, { row, col, owner, energy, mark, label, selected, target, disabled }) {
+// Un generador lleva el icono ⚡ y la palabra «generador» en aria-label.
+export function paintCell(el, { row, col, owner, energy, mark, label, selected, target, disabled, generator = false }) {
   el.querySelector('.cell__mark').textContent = mark
+  el.querySelector('.cell__special').textContent = generator ? '⚡' : ''
+  el.classList.toggle('is-generator', generator)
   el.querySelector('.cell__value').textContent = String(energy)
   // Solo se cambia la clase del propietario: las clases de animación (is-changed, is-worn)
   // siguen puestas aunque se repinte en mitad de la animación.
@@ -91,7 +96,7 @@ export function paintCell(el, { row, col, owner, energy, mark, label, selected, 
   el.setAttribute('aria-disabled', String(disabled))
   el.setAttribute(
     'aria-label',
-    `Fila ${row + 1}, columna ${col + 1}: ${label}, energía ${energy}` +
+    `Fila ${row + 1}, columna ${col + 1}: ${label}${generator ? ', generador' : ''}, energía ${energy}` +
       `${selected ? ', origen seleccionado' : ''}${target ? ', destino válido' : ''}`,
   )
 }

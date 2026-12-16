@@ -4,9 +4,11 @@ import {
   MAX_ENERGY,
   MIN_DEFENSE,
   MAX_DEFENSE,
+  GENERATOR_RATE,
   OWNER,
   MODE,
   getModeConfig,
+  isGenerator,
   isInside,
   toIndex,
   fromIndex,
@@ -45,6 +47,10 @@ describe('getModeConfig', () => {
       players: ['blue', 'orange'],
       starts: { blue: { row: 0, col: 0 }, orange: { row: 6, col: 6 } },
       symmetry: 180,
+      generators: [
+        { row: 1, col: 5 },
+        { row: 5, col: 1 },
+      ],
       durationMs: 90_000,
     })
   })
@@ -61,6 +67,12 @@ describe('getModeConfig', () => {
         pink: { row: 8, col: 0 },
       },
       symmetry: 90,
+      generators: [
+        { row: 2, col: 4 },
+        { row: 4, col: 6 },
+        { row: 6, col: 4 },
+        { row: 4, col: 2 },
+      ],
       durationMs: 120_000,
     })
   })
@@ -361,5 +373,74 @@ describe('createBoard: ffa (todos contra todos)', () => {
 
   it('lanza RangeError con un modo desconocido', () => {
     expect(() => createBoard('solo', mulberry32(1))).toThrow(RangeError)
+  })
+})
+
+describe('generadores (sección 6)', () => {
+  const distance = (a, b) => Math.abs(a.row - b.row) + Math.abs(a.col - b.col)
+  const key = ({ row, col }) => `${row},${col}`
+
+  it('recuperan 2 por tick', () => {
+    expect(GENERATOR_RATE).toBe(2)
+  })
+
+  it('duel tiene 2 y ffa 4, y la configuración no se puede modificar', () => {
+    expect(getModeConfig(MODE.DUEL).generators).toHaveLength(2)
+    expect(getModeConfig(MODE.FFA).generators).toHaveLength(4)
+    expect(Object.isFrozen(getModeConfig(MODE.FFA).generators)).toBe(true)
+    expect(Object.isFrozen(getModeConfig(MODE.FFA).generators[0])).toBe(true)
+  })
+
+  it('son simétricos: girar el tablero (180° o 90°) deja el mismo conjunto', () => {
+    for (const mode of [MODE.DUEL, MODE.FFA]) {
+      const { size, symmetry, generators } = getModeConfig(mode)
+      const last = size - 1
+      const rotate =
+        symmetry === 90
+          ? ({ row, col }) => ({ row: col, col: last - row })
+          : ({ row, col }) => ({ row: last - row, col: last - col })
+      expect(new Set(generators.map(rotate).map(key))).toEqual(new Set(generators.map(key)))
+    }
+  })
+
+  it('duel: cada generador está a la misma distancia de azul y de naranja', () => {
+    const { starts, generators } = getModeConfig(MODE.DUEL)
+    for (const at of generators) {
+      expect(distance(at, starts.blue)).toBe(6)
+      expect(distance(at, starts.orange)).toBe(6)
+    }
+  })
+
+  it('ffa: cada jugador tiene 2 generadores a 6 pasos, compartidos con sus vecinos', () => {
+    const { starts, generators } = getModeConfig(MODE.FFA)
+    for (const start of Object.values(starts)) {
+      expect(generators.filter((at) => distance(at, start) === 6)).toHaveLength(2)
+    }
+  })
+
+  it('empiezan neutrales y con la misma defensa (son un grupo de simetría)', () => {
+    for (const mode of [MODE.DUEL, MODE.FFA]) {
+      const board = createBoard(mode, mulberry32(7))
+      const cells = getModeConfig(mode).generators.map(({ row, col }) => getCell(board, row, col))
+      expect(cells.every((cell) => cell.owner === OWNER.NEUTRAL)).toBe(true)
+      expect(new Set(cells.map((cell) => cell.energy)).size).toBe(1)
+    }
+  })
+
+  it('isGenerator reconoce los generadores del modo del tablero', () => {
+    const duel = createBoard(MODE.DUEL, mulberry32(1))
+    const ffa = createBoard(MODE.FFA, mulberry32(1))
+    expect(isGenerator(duel, 1, 5)).toBe(true)
+    expect(isGenerator(duel, 5, 1)).toBe(true)
+    expect(isGenerator(duel, 2, 4)).toBe(false)
+    expect(isGenerator(duel, 0, 0)).toBe(false)
+    expect(isGenerator(ffa, 2, 4)).toBe(true)
+    expect(isGenerator(ffa, 4, 2)).toBe(true)
+    expect(isGenerator(ffa, 1, 5)).toBe(false)
+    expect(isGenerator(ffa, 4, 4)).toBe(false)
+  })
+
+  it('isGenerator lanza RangeError si el tablero no tiene un modo válido', () => {
+    expect(() => isGenerator({ mode: 'solo', size: 7, cells: [] }, 1, 5)).toThrow(RangeError)
   })
 })

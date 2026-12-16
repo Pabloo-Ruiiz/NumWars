@@ -13,8 +13,9 @@ import {
   fromIndex,
   getCell,
   applyChanges,
+  isGenerator,
 } from '../game/board.js'
-import { currentTick, effectiveEnergy, materializeCell } from '../game/energy.js'
+import { cellEnergy, currentTick, materializeCell, regenRate } from '../game/energy.js'
 import { isAdjacent, validateMove, playMove } from '../game/moves.js'
 import { calculateScore, rankPlayers, determineWinner } from '../game/score.js'
 import { buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
@@ -62,6 +63,7 @@ export function mountTraining(root) {
             <li>Selecciona una casilla tuya y después una adyacente.</li>
             <li>Si es tuya, la refuerzas; si no, la atacas.</li>
             <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
+            <li><span aria-hidden="true">⚡</span> Los generadores recuperan 2 en vez de 1 si son tuyos.</li>
             <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
           </ul>
           </details>
@@ -267,16 +269,17 @@ export function mountTraining(root) {
     const changes = []
     board.cells.forEach((cell, index) => {
       if (cell.owner === OWNER.NEUTRAL) return
-      const current = materializeCell(cell, tick)
       const { row, col } = fromIndex(board, index)
+      const rate = regenRate(board, row, col) // los generadores, +2
+      const current = materializeCell(cell, tick, rate)
       changes.push({
         row,
         col,
-        cell: { ...current, energy: Math.min(MAX_ENERGY, current.energy + 1) },
+        cell: { ...current, energy: Math.min(MAX_ENERGY, current.energy + rate) },
       })
     })
     board = applyChanges(board, changes)
-    setMessage('Recarga manual: +1 de energía en todos los territorios.')
+    setMessage('Recarga manual: +1 de energía en todos los territorios (+2 en los generadores).')
     render()
   }
 
@@ -294,7 +297,7 @@ export function mountTraining(root) {
 
     board.cells.forEach((cell, index) => {
       const { row, col } = fromIndex(board, index)
-      const energy = effectiveEnergy(cell, tick)
+      const energy = cellEnergy(board, row, col, tick)
       const el = cellEls[index]
       const target = isTarget(row, col)
       paintCell(el, {
@@ -307,6 +310,7 @@ export function mountTraining(root) {
         selected: selected?.row === row && selected?.col === col,
         target,
         disabled: result.finished,
+        generator: isGenerator(board, row, col),
       })
       // Conquista o desgaste (los rivales no se mueven: cualquier bajada que no sea mi origen
       // es un ataque mío).

@@ -8,6 +8,8 @@ export const INITIAL_ENERGY = 10
 export const MAX_ENERGY = 15
 export const MIN_DEFENSE = 1
 export const MAX_DEFENSE = 5
+/** Energía que recupera por tick un generador con dueño (el resto de casillas, 1). */
+export const GENERATOR_RATE = 2
 
 export const OWNER = Object.freeze({
   NEUTRAL: 'neutral',
@@ -24,6 +26,13 @@ const freezeStarts = (starts) =>
     Object.fromEntries(Object.entries(starts).map(([player, at]) => [player, Object.freeze(at)])),
   )
 
+const freezePositions = (positions) => Object.freeze(positions.map((at) => Object.freeze(at)))
+
+// Generadores (sección 6): casillas especiales que recuperan GENERATOR_RATE por tick.
+// Forman un grupo de simetría del modo y están a la misma distancia de los jugadores
+// que las rodean: en duel, a 6 pasos de azul y de naranja; en ffa, cada uno a 6 pasos
+// de las dos esquinas vecinas. Son fijos por modo, así que no se guardan en la base de
+// datos: todos los clientes los conocen.
 const MODE_CONFIG = Object.freeze({
   [MODE.DUEL]: Object.freeze({
     mode: MODE.DUEL,
@@ -34,6 +43,10 @@ const MODE_CONFIG = Object.freeze({
       [OWNER.ORANGE]: { row: 6, col: 6 },
     }),
     symmetry: 180,
+    generators: freezePositions([
+      { row: 1, col: 5 },
+      { row: 5, col: 1 },
+    ]),
     durationMs: 90_000,
   }),
   [MODE.FFA]: Object.freeze({
@@ -48,17 +61,28 @@ const MODE_CONFIG = Object.freeze({
       [OWNER.PINK]: { row: 8, col: 0 },
     }),
     symmetry: 90,
+    generators: freezePositions([
+      { row: 2, col: 4 },
+      { row: 4, col: 6 },
+      { row: 6, col: 4 },
+      { row: 4, col: 2 },
+    ]),
     durationMs: 120_000,
   }),
 })
 
 /**
- * Configuración del modo: { mode, size, players, starts, symmetry, durationMs }.
+ * Configuración del modo: { mode, size, players, starts, symmetry, generators, durationMs }.
  * Lanza RangeError si el modo no existe.
  */
 export function getModeConfig(mode) {
   if (!Object.hasOwn(MODE_CONFIG, mode)) throw new RangeError(`Modo desconocido: ${mode}`)
   return MODE_CONFIG[mode]
+}
+
+/** true si (row, col) es un generador en el modo del tablero. */
+export function isGenerator(board, row, col) {
+  return getModeConfig(board.mode).generators.some((at) => at.row === row && at.col === col)
 }
 
 /** Devuelve true si (row, col) son enteros dentro del tablero. */

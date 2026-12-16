@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { OWNER } from '../../src/game/board.js'
-import { TICK_MS, currentTick, effectiveEnergy, materializeCell } from '../../src/game/energy.js'
+import { createBoard, MODE, OWNER, setCell } from '../../src/game/board.js'
+import {
+  TICK_MS,
+  cellEnergy,
+  currentTick,
+  effectiveEnergy,
+  materializeCell,
+  regenRate,
+} from '../../src/game/energy.js'
 
 const START = 1_000_000 // instante de inicio arbitrario, en ms
 const END = START + 90_000 // la partida dura 90 segundos
@@ -97,5 +104,44 @@ describe('materializeCell', () => {
     expect(() => materializeCell(c, undefined)).toThrow(RangeError)
     expect(() => materializeCell(c, -1)).toThrow(RangeError)
     expect(() => materializeCell(c, 1.5)).toThrow(RangeError)
+  })
+})
+
+describe('generadores: recarga de 2 por tick', () => {
+  it('effectiveEnergy suma rate × ticks, con máximo 15', () => {
+    expect(effectiveEnergy(cell(OWNER.BLUE, 4, 0), 3, 2)).toBe(10)
+    expect(effectiveEnergy(cell(OWNER.BLUE, 4, 2), 3, 2)).toBe(6)
+    expect(effectiveEnergy(cell(OWNER.BLUE, 12, 0), 2, 2)).toBe(15)
+    expect(effectiveEnergy(cell(OWNER.BLUE, 4, 0), 3)).toBe(7) // por defecto, 1 por tick
+  })
+
+  it('un generador neutral no se recarga', () => {
+    expect(effectiveEnergy(cell(OWNER.NEUTRAL, 3, 0), 10, 2)).toBe(3)
+  })
+
+  it('materializeCell usa el ritmo indicado', () => {
+    expect(materializeCell(cell(OWNER.ORANGE, 5, 1), 4, 2)).toEqual({
+      owner: OWNER.ORANGE,
+      energy: 11,
+      lastTick: 4,
+      version: 3,
+    })
+  })
+
+  it('regenRate: 2 en los generadores del modo y 1 en el resto', () => {
+    const duel = createBoard(MODE.DUEL, () => 0)
+    const ffa = createBoard(MODE.FFA, () => 0)
+    expect(regenRate(duel, 1, 5)).toBe(2)
+    expect(regenRate(duel, 0, 0)).toBe(1)
+    expect(regenRate(ffa, 4, 6)).toBe(2)
+    expect(regenRate(ffa, 1, 5)).toBe(1)
+  })
+
+  it('cellEnergy calcula la energía de una casilla del tablero con su ritmo', () => {
+    let board = createBoard(MODE.DUEL, () => 0)
+    board = setCell(board, 1, 5, { owner: OWNER.BLUE, energy: 3, lastTick: 0 })
+    board = setCell(board, 1, 4, { owner: OWNER.BLUE, energy: 3, lastTick: 0 })
+    expect(cellEnergy(board, 1, 5, 4)).toBe(11) // generador: 3 + 2 × 4
+    expect(cellEnergy(board, 1, 4, 4)).toBe(7) // normal: 3 + 4
   })
 })

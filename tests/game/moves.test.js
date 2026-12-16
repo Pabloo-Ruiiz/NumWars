@@ -517,3 +517,31 @@ describe('modo todos contra todos (9 × 9)', () => {
     expect(validateMove(board, BLUE, at(4, 4), at(4, 5), tf(0)).code).toBe(MOVE_ERROR.GAME_OVER)
   })
 })
+
+describe('generadores en los movimientos', () => {
+  // En duel, (1,5) es un generador y (1,4) una casilla normal.
+  it('el ataque desde un generador usa la energía recargada a 2 por tick', () => {
+    const board = boardWith([[1, 5, BLUE, 2], [1, 4, ORANGE, 1], [0, 5, NEUTRAL, 6]])
+    // Tick 3: el generador tiene 2 + 2 × 3 = 8, ataque 7 contra defensa 6 → conquista con 1.
+    const result = playMove(board, BLUE, at(1, 5), at(0, 5), t(3))
+    expect(result.type).toBe('conquest')
+    expect(after(board, result, 0, 5)).toEqual({ owner: BLUE, energy: 1 })
+    expect(after(board, result, 1, 5)).toEqual({ owner: BLUE, energy: 1 })
+  })
+
+  it('un generador rival se defiende con su energía recargada a 2 por tick', () => {
+    const board = boardWith([[1, 4, BLUE, 9], [1, 5, ORANGE, 2]])
+    // Tick 2: el generador naranja tiene 2 + 2 × 2 = 6 y la casilla azul 9 + 2 = 11.
+    const result = playMove(board, BLUE, at(1, 4), at(1, 5), t(2))
+    expect(after(board, result, 1, 5)).toEqual({ owner: BLUE, energy: 4 })
+  })
+
+  it('el refuerzo hacia un generador tiene en cuenta su recarga', () => {
+    const board = boardWith([[1, 4, BLUE, 10], [1, 5, BLUE, 5]])
+    // Tick 2: origen 12, generador 9 → caben 6 hasta 15.
+    const result = playMove(board, BLUE, at(1, 4), at(1, 5), t(2))
+    expect(result.amount).toBe(6)
+    expect(after(board, result, 1, 5)).toEqual({ owner: BLUE, energy: 15 })
+    expect(after(board, result, 1, 4)).toEqual({ owner: BLUE, energy: 6 })
+  })
+})

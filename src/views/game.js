@@ -9,8 +9,8 @@ import { auth } from '../api/auth.js'
 import { measureClockOffset } from '../api/clock.js'
 import { eliminationOrder, games, GAME_ERROR } from '../api/games.js'
 import { realtime } from '../api/realtime.js'
-import { applyChanges, createBoard, fromIndex, getCell, OWNER } from '../game/board.js'
-import { currentTick, effectiveEnergy } from '../game/energy.js'
+import { applyChanges, createBoard, fromIndex, getCell, isGenerator, OWNER } from '../game/board.js'
+import { cellEnergy, currentTick } from '../game/energy.js'
 import { isAdjacent, playMove, validateMove } from '../game/moves.js'
 import { calculateScore, determineWinner, rankPlayers, TERRITORY_POINTS } from '../game/score.js'
 import {
@@ -70,6 +70,7 @@ export function mountGame(outlet, { params, navigate }) {
             <li>Selecciona una casilla tuya y después una adyacente.</li>
             <li>Si es tuya, la refuerzas; si no, la atacas.</li>
             <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
+            <li><span aria-hidden="true">⚡</span> Los generadores recuperan 2 en vez de 1 si son tuyos.</li>
             <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
           </ul>
           </details>
@@ -642,7 +643,7 @@ export function mountGame(outlet, { params, navigate }) {
 
     board.cells.forEach((cell, index) => {
       const { row, col } = fromIndex(board, index)
-      const energy = effectiveEnergy(cell, tick)
+      const energy = cellEnergy(board, row, col, tick)
       const el = cellEls[index]
       const isTarget = targets.some((t) => t.row === row && t.col === col)
       paintCell(el, {
@@ -655,6 +656,7 @@ export function mountGame(outlet, { params, navigate }) {
         selected: selected?.row === row && selected?.col === col,
         target: isTarget,
         disabled: !playable,
+        generator: isGenerator(board, row, col),
       })
       // Una bajada de energía es desgaste si la he causado yo o si la casilla es neutral o mía
       // (y no es el origen de mi movimiento): los rivales solo bajan sus casillas moviendo.

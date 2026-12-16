@@ -427,3 +427,13 @@ describe('modo todos contra todos (9 × 9)', () => {
     )
   })
 })
+
+describe('generadores en la puntuación', () => {
+  it('la energía de un generador propio cuenta con su recarga de 2 por tick', () => {
+    // (1,5) es un generador del duel; (2,2) es una casilla normal.
+    const board = boardWith([[1, 5, BLUE, 3], [2, 2, ORANGE, 3]])
+    const scores = calculateScore(board, 4)
+    expect(scores[BLUE]).toEqual({ territories: 1, energy: 11, points: TERRITORY_POINTS + 11 })
+    expect(scores[ORANGE]).toEqual({ territories: 1, energy: 7, points: TERRITORY_POINTS + 7 })
+  })
+})

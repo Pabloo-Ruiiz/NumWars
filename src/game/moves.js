@@ -9,7 +9,7 @@
 // antes de validar y resolver, y las casillas cambiadas guardan lastTick = tick.
 
 import { MAX_ENERGY, isInside, getCell } from './board.js'
-import { currentTick, materializeCell } from './energy.js'
+import { currentTick, materializeCell, regenRate } from './energy.js'
 import { determineWinner } from './score.js'
 
 export const MOVE_ERROR = Object.freeze({
@@ -64,8 +64,8 @@ function check(board, player, from, to, clock) {
   }
   if (!isAdjacent(from, to)) return fail(MOVE_ERROR.NOT_ADJACENT)
 
-  const origin = materializeCell(getCell(board, from.row, from.col), tick)
-  const target = materializeCell(getCell(board, to.row, to.col), tick)
+  const origin = materializeCell(getCell(board, from.row, from.col), tick, regenRate(board, from.row, from.col))
+  const target = materializeCell(getCell(board, to.row, to.col), tick, regenRate(board, to.row, to.col))
 
   if (origin.owner !== player) return fail(MOVE_ERROR.NOT_OWNER)
   if (origin.energy < 2) return fail(MOVE_ERROR.NOT_ENOUGH_ENERGY)

@@ -103,6 +103,19 @@ Un ataque que no conquistaría contra una casilla que ya tiene 1 se rechaza, por
 - La recarga no se escribe en la base de datos cada 3 s. Cada casilla guarda su energía y el tick de su último cambio (`last_tick`). La energía real se calcula con el reloj común de la partida: `min(15, energy + (tickActual − last_tick))`.
 - Antes de cada movimiento se materializa la energía de las dos casillas en el tick actual.
 
+### Generadores ⚡
+
+Son casillas especiales (la ampliación propuesta en la sección 6). Un generador **con dueño recupera 2 de energía por tick en vez de 1**, también con un máximo de 15. Mientras es neutral no se recarga, como cualquier otra neutral, y se conquista y se defiende con las reglas normales.
+
+| Modo | Generadores | Posición |
+|---|---|---|
+| Duelo 1 vs 1 (7 × 7) | 2 | (1,5) y (5,1): cada uno a 6 pasos de azul y de naranja |
+| Todos contra todos (9 × 9) | 4 | (2,4), (4,6), (6,4) y (4,2): cada uno a 6 pasos de las dos esquinas vecinas |
+
+- **Simetría:** los generadores forman un grupo de simetría del tablero, así que empiezan con la misma defensa y ningún jugador tiene ventaja.
+- **En pantalla:** se ven con un icono ⚡ y un borde ámbar, y el lector de pantalla los anuncia como «generador».
+- **Recarga real:** con su ritmo, la energía es `min(15, energy + 2 × (tickActual − last_tick))`.
+
 ### Puntuación y final
 
 - **Puntos = territorios × 5 + suma de la energía de tus territorios.**
@@ -186,6 +199,8 @@ Una fila por jugador sirve igual para 2 que para 4 jugadores. Además, guarda el
 | `last_tick` | integer | Tick del último cambio, para calcular la recarga |
 | `version` | integer | Contador de cambios de la casilla, para el control de concurrencia |
 
+Los generadores **no se guardan** en la base de datos. Sus posiciones son fijas para cada modo y están en la configuración del juego (`src/game/board.js`), igual que las esquinas de salida. Todos los clientes las conocen y calculan la misma recarga a partir de `energy` y `last_tick`, sin columnas nuevas.
+
 #### Por qué una fila por casilla (y no el tablero entero en un JSON)
 
 - **Modificaciones parciales.** Un movimiento solo cambia 2 casillas, y se escriben esas 2 filas, no el tablero entero.
@@ -226,7 +241,7 @@ No hay tabla de estadísticas: la vista `ranking` las calcula a partir de `game_
 
 ## Tests
 
-Hay **400 tests** con Vitest en 13 archivos. La cobertura de `src/game/` y `src/api/` es del **100%** en sentencias, ramas, funciones y líneas. `vite.config.js` lo exige como umbral: si baja de 100, `npm run coverage` falla. La interfaz (`src/views/`) no se testea, como permite el enunciado.
+Hay **419 tests** con Vitest en 13 archivos. La cobertura de `src/game/` y `src/api/` es del **100%** en sentencias, ramas, funciones y líneas. `vite.config.js` lo exige como umbral: si baja de 100, `npm run coverage` falla. La interfaz (`src/views/`) no se testea, como permite el enunciado.
 
 ### Funciones del juego (`tests/game/`)
 
@@ -237,10 +252,10 @@ Son funciones puras: se testean con datos, sin DOM, sin red y sin relojes reales
 
 | Archivo | Tests | Qué cubre |
 |---|---|---|
-| `board.test.js` | 46 | Configuración de los dos modos; conversión fila/columna ↔ índice; lectura y escritura **sin mutar** el tablero original; tablero inicial de 7 × 7 y 9 × 9: esquinas con 10, defensas entre 1 y 5, simetría de 180° y de 90°, y misma semilla → mismo tablero |
-| `energy.test.js` | 17 | Tick actual (antes de empezar, durante, al final y después); recarga con tope de 15; las neutrales no se recargan; `last_tick` nunca retrocede; errores con ticks no válidos |
-| `moves.test.js` | 62 | Adyacencia (sin diagonales); todos los errores de validación (fuera del tablero, no adyacente, origen ajeno, energía insuficiente, destino lleno, ataque sin efecto, jugador no válido, partida terminada); conquista y desgaste con sus fórmulas exactas, incluidos los límites (ataque = defensa); refuerzo hasta 15; movimientos con la energía recargada por los ticks; el mismo juego en el 9 × 9 con 4 jugadores |
-| `score.test.js` | 36 | Puntos (territorios × 5 + energía); la secuencia de ejemplo de la propuesta paso a paso; final por tiempo y por eliminación; empates y posiciones compartidas; orden de los eliminados en todos contra todos |
+| `board.test.js` | 54 | Configuración de los dos modos; conversión fila/columna ↔ índice; lectura y escritura **sin mutar** el tablero original; tablero inicial de 7 × 7 y 9 × 9: esquinas con 10, defensas entre 1 y 5, simetría de 180° y de 90°, y misma semilla → mismo tablero; generadores simétricos, a la misma distancia de los jugadores, neutrales al empezar y con la misma defensa |
+| `energy.test.js` | 22 | Tick actual (antes de empezar, durante, al final y después); recarga con tope de 15; las neutrales no se recargan; `last_tick` nunca retrocede; errores con ticks no válidos; recarga de 2 por tick en los generadores (y 0 si son neutrales) |
+| `moves.test.js` | 65 | Adyacencia (sin diagonales); todos los errores de validación (fuera del tablero, no adyacente, origen ajeno, energía insuficiente, destino lleno, ataque sin efecto, jugador no válido, partida terminada); conquista y desgaste con sus fórmulas exactas, incluidos los límites (ataque = defensa); refuerzo hasta 15; movimientos con la energía recargada por los ticks; el mismo juego en el 9 × 9 con 4 jugadores; ataque, defensa y refuerzo con la energía de un generador |
+| `score.test.js` | 37 | Puntos (territorios × 5 + energía); la secuencia de ejemplo de la propuesta paso a paso; final por tiempo y por eliminación; empates y posiciones compartidas; orden de los eliminados en todos contra todos; puntos de un generador propio |
 | `sync.test.js` | 18 | Movimiento optimista y tablero mostrado; **dos movimientos rápidos seguidos sobre la misma casilla** (versiones encadenadas y dependencia); confirmar y rechazar (vuelta al estado oficial y descarte de los dependientes); cambios remotos aplicados, ignorados (versión vieja o duplicada) o con salto de versión; desfase del reloj con la mediana |
 
 ### Comunicación con el servidor (`tests/api/`)
@@ -262,7 +277,7 @@ No se llama nunca a Supabase de verdad. Los clientes de la API reciben sus depen
 | `realtime.test.js` | 36 | Conexión y unión al canal (`phx_join`, respuesta y tiempo de espera); conversión de los eventos de `cells`; heartbeat cada 25 s; reconexión con espera creciente y nueva suscripción; cambio de token; salida y desconexión |
 | `clock.test.js` | 4 | Medición del desfase con varias muestras y la mediana; respuestas de error que sí traen hora; sin ninguna hora del servidor |
 
-Además, `tests/router.test.js` (15 tests) cubre el router: rutas con parámetros, rutas privadas y de invitado, y redirecciones seguras después del login.
+Además, `tests/router.test.js` (17 tests) cubre el router: rutas con parámetros, rutas privadas y de invitado, redirecciones seguras después del login y los alias de las rutas antiguas.
 
 ## CI/CD
 
