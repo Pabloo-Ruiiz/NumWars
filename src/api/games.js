@@ -392,7 +392,7 @@ export function createGamesClient({
     },
 
     /**
-     * Guarda el instante en que un jugador se queda sin territorios (tots contra tots).
+     * Guarda el instante en que un jugador se queda sin territorios (todos contra todos).
      * El filtro eliminated_at=is.null hace que solo se guarde una vez aunque varios
      * clientes lo detecten a la vez. Devuelve { marked }: false si ya estaba guardado.
      */

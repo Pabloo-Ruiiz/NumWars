@@ -21,11 +21,11 @@ const outlet = app.querySelector('.app-main')
 const routes = [
   { path: '/', title: 'Jugar', view: mountLobby, access: 'private' },
   { path: '/login', title: 'Inicia sesión', view: mountLogin, access: 'guest' },
-  { path: '/registre', title: 'Crear cuenta', view: mountRegister, access: 'guest' },
+  { path: '/registro', title: 'Crear cuenta', view: mountRegister, access: 'guest' },
   // La vista ranking solo es legible con sesión (RLS: anon no tiene acceso).
   { path: '/ranking', title: 'Ranking', view: mountRanking, access: 'private' },
   { path: '/partida/:id', title: 'Partida', view: mountGame, access: 'private' },
-  { path: '/entrenament', title: 'Entrenamiento', view: mountTraining },
+  { path: '/entrenamiento', title: 'Entrenamiento', view: mountTraining },
 ]
 
 const notFound = { path: '*', title: 'Página no encontrada', view: mountNotFound }

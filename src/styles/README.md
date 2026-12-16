@@ -8,4 +8,4 @@ Hojas de estilo CSS de la aplicación (sistema de diseño de la sección 7 de la
 - `components.css`: botones (`.btn--primary`, `.btn--secondary`), tarjetas (`.card`) y formularios (`.field`, `.input`, `.select`).
 - `layout.css`: menú superior común y contenedor de páginas.
 - `pages.css`: login, registro, lobby, ranking y 404.
-- `game.css`: pantalla de partida, usada por `/partida/:id` y `/entrenament`.
+- `game.css`: pantalla de partida, usada por `/partida/:id` y `/entrenamiento`.

@@ -1,5 +1,5 @@
 // Tablero de NumWars: array plano de size × size casillas, índice = row * size + col.
-// Dos modos: duel (7 × 7, 2 jugadores) y ffa, tots contra tots (9 × 9, 4 jugadores).
+// Dos modos: duel (7 × 7, 2 jugadores) y ffa, todos contra todos (9 × 9, 4 jugadores).
 // Todas las funciones son puras: nunca mutan el tablero que reciben.
 //
 // board = { mode, size, players, cells }

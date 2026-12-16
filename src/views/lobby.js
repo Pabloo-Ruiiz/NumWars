@@ -15,7 +15,7 @@ const RANKING_SUMMARY = 5
 // Varios eventos seguidos (entrar y empezar la partida) se agrupan en una sola recarga.
 const REALTIME_DEBOUNCE_MS = 400
 
-const MODE_SHORT = { duel: 'Duelo 1 vs 1', ffa: 'Tots contra tots' }
+const MODE_SHORT = { duel: 'Duelo 1 vs 1', ffa: 'Todos contra todos' }
 
 function statusBlock(kind, text, { retry = false } = {}) {
   return `
@@ -36,7 +36,7 @@ export function mountLobby(outlet, { navigate }) {
         </div>
         <div class="lobby__create">
           <button type="button" class="btn btn--primary" data-create="duel">+ Duelo 1 vs 1</button>
-          <button type="button" class="btn btn--primary" data-create="ffa">+ Tots contra tots</button>
+          <button type="button" class="btn btn--primary" data-create="ffa">+ Todos contra todos</button>
         </div>
       </header>
 

@@ -6,10 +6,10 @@ Páginas de la aplicación. Cada vista exporta una función `mountX(outlet, { pa
 |---|---|---|
 | `/` | `lobby.js` (crear partida, salas en espera, resumen del ranking) | con sesión |
 | `/login` | `auth.js` → `mountLogin` | solo sin sesión |
-| `/registre` | `auth.js` → `mountRegister` | solo sin sesión |
+| `/registro` | `auth.js` → `mountRegister` | solo sin sesión |
 | `/ranking` | `ranking.js` | pública |
 | `/partida/:id` | `game.js` | con sesión |
-| `/entrenament` | `training.js` (partida local contra rivales estáticos) | pública |
+| `/entrenamiento` | `training.js` (partida local contra rivales estáticos) | pública |
 | otra | `notFound.js` (404) | pública |
 
 `menu.js` es el menú superior común, `tabs.js` las pestañas accesibles y `dom.js` utilidades (escapar HTML).

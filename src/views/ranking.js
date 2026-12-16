@@ -6,7 +6,7 @@ import { escapeHtml } from './dom.js'
 import { mountTabs } from './tabs.js'
 import '../styles/pages.css'
 
-const MODE_LABEL = { duel: 'Duelo 1 vs 1', ffa: 'Tots contra tots' }
+const MODE_LABEL = { duel: 'Duelo 1 vs 1', ffa: 'Todos contra todos' }
 const RANKING_LIMIT = 100
 
 function messageRow(text, { error = false } = {}) {
@@ -48,7 +48,7 @@ export function mountRanking(outlet) {
         </table>
       </div>
       <p class="muted page__note">
-        Orden: victorias y, con empate, mejor proporción de victorias. En tots contra tots,
+        Orden: victorias y, con empate, mejor proporción de victorias. En todos contra todos,
         ganar es acabar 1º en solitario y empatar es compartir la 1ª posición.
       </p>
     </section>`

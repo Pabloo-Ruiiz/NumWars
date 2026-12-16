@@ -1,4 +1,4 @@
-// Páginas /login y /registre (sección 8): tarjeta centrada con el formulario.
+// Páginas /login y /registro (sección 8): tarjeta centrada con el formulario.
 // Usan la autenticación real de Supabase (src/api/auth.js).
 
 import { auth } from '../api/auth.js'
@@ -105,7 +105,7 @@ export function mountLogin(outlet, { query, navigate }) {
       { id: 'password', label: 'Contraseña', type: 'password', autocomplete: 'current-password' },
     ],
     submit: 'Entrar',
-    footer: '¿No tienes cuenta? <a href="/registre">Crear una cuenta</a>',
+    footer: '¿No tienes cuenta? <a href="/registro">Crear una cuenta</a>',
   })
 
   form.addEventListener('submit', async (event) => {

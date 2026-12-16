@@ -150,7 +150,7 @@ export function mountGame(outlet, { params, navigate }) {
   let resyncing = null
   let resyncAgain = false
   let everSubscribed = false
-  // Tots contra tots: colores eliminados en el orden en que se han detectado aquí. El
+  // Todos contra todos: colores eliminados en el orden en que se han detectado aquí. El
   // orden oficial es el de eliminated_at en game_players (lo guarda el primer cliente).
   let localEliminations = []
 
@@ -167,7 +167,7 @@ export function mountGame(outlet, { params, navigate }) {
     return [...saved, ...localEliminations.filter((color) => !saved.includes(color))]
   }
 
-  // Tots contra tots: cada jugador que se queda sin territorios queda eliminado. Cada
+  // Todos contra todos: cada jugador que se queda sin territorios queda eliminado. Cada
   // cliente que lo ve envía el PATCH; el filtro eliminated_at=is.null guarda solo el primero.
   function checkEliminations() {
     if (sync.official.players.length <= 2) return // en duel, la eliminación acaba la partida

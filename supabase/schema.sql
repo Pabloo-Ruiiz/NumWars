@@ -1,7 +1,7 @@
 -- =====================================================================================
 -- NumWars · Esquema de la base de datos (propuesta v1.2, sección 11)
 --
--- Modos: duel (7 × 7, 2 jugadores) y ffa, tots contra tots (9 × 9, 4 jugadores).
+-- Modos: duel (7 × 7, 2 jugadores) y ffa, todos contra todos (9 × 9, 4 jugadores).
 -- Las reglas del juego NO están aquí: se validan en el cliente (src/game/). La base de
 -- datos solo garantiza la integridad de los datos y quién puede leer o escribir qué.
 --
@@ -218,7 +218,7 @@ as $$
   select count(*)::integer from public.game_players where game_id = p_game_id;
 $$;
 
--- ¿El asiento existe en el modo de la partida? Duel solo usa 0 (azul) y 2 (naranja),
+-- ¿El asiento existe en el modo de la partida? El duelo solo usa 0 (azul) y 2 (naranja),
 -- para que azul y naranja empiecen en esquinas opuestas; ffa usa 0-3.
 create function private.seat_in_mode(p_game_id uuid, p_seat smallint)
 returns boolean

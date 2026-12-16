@@ -1,4 +1,4 @@
-/* Pantalla de partida (sección 9 de la propuesta): /partida/:id y /entrenament. */
+/* Pantalla de partida (sección 9 de la propuesta): /partida/:id y /entrenamiento. */
 
 .game {
   max-width: var(--content-max);
@@ -150,7 +150,7 @@ kbd {
   color: var(--faction);
 }
 
-/* Clasificación en directo (tots contra tots) */
+/* Clasificación en directo (todos contra todos) */
 .ranking {
   margin: 0;
   padding: 0;

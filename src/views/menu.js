@@ -5,7 +5,7 @@ import { escapeHtml } from './dom.js'
 const LINKS = [
   { href: '/', label: 'Jugar' },
   { href: '/ranking', label: 'Ranking' },
-  { href: '/entrenament', label: 'Entrenamiento' },
+  { href: '/entrenamiento', label: 'Entrenamiento' },
 ]
 
 /**

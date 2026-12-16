@@ -105,7 +105,7 @@ afterEach(() => {
 })
 
 describe('asientos', () => {
-  it('duel usa los asientos 0 y 2; tots contra tots, del 0 al 3', () => {
+  it('duel usa los asientos 0 y 2; todos contra todos, del 0 al 3', () => {
     expect(seatsForMode('duel')).toEqual([0, 2])
     expect(seatsForMode('ffa')).toEqual([0, 1, 2, 3])
     expect(() => seatsForMode('battle')).toThrow(RangeError)
@@ -287,7 +287,7 @@ describe('createGame', () => {
     expect(game).toMatchObject({ id: 'g1', mode: 'duel', status: 'waiting' })
   })
 
-  it('tots contra tots: 9 × 9 para 4 jugadores, 81 casillas', async () => {
+  it('todos contra todos: 9 × 9 para 4 jugadores, 81 casillas', async () => {
     respond([gameRow({ mode: 'ffa', board_size: 9, max_players: 4, host_id: ME })], { status: 201 })
     respond(undefined, { status: 201 })
     respond(undefined, { status: 201 })
@@ -368,7 +368,7 @@ describe('joinGame', () => {
     expect(result.game).toMatchObject({ status: 'playing', startsAt, endsAt: startsAt + 90_000 })
   })
 
-  it('tots contra tots: el cuarto jugador empieza con 120 s; sin cabecera Date usa el reloj local', async () => {
+  it('todos contra todos: el cuarto jugador empieza con 120 s; sin cabecera Date usa el reloj local', async () => {
     respond(gameRow({ mode: 'ffa', board_size: 9, max_players: 4 }))
     respond([playerRow(RIVAL, 0), playerRow('x', 1), playerRow('y', 2)])
     respond(undefined, { status: 201 })
@@ -736,7 +736,7 @@ describe('finishGame y saveResults', () => {
   })
 })
 
-describe('tots contra tots: eliminaciones y cierre', () => {
+describe('todos contra todos: eliminaciones y cierre', () => {
   it('eliminationOrder ordena los eliminados del primero al último', () => {
     const players = [
       { color: 'blue', eliminatedAt: null },

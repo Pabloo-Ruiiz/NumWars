@@ -298,7 +298,7 @@ describe('rankPlayers', () => {
   })
 })
 
-describe('modo tots contra tots (9 × 9)', () => {
+describe('modo todos contra todos (9 × 9)', () => {
   const { PURPLE, PINK } = OWNER
   const END_FFA = START + 120_000
 

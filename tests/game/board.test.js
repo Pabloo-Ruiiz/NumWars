@@ -307,7 +307,7 @@ describe('createBoard: duel', () => {
   })
 })
 
-describe('createBoard: ffa (tots contra tots)', () => {
+describe('createBoard: ffa (todos contra todos)', () => {
   it('guarda el modo, el tamaño y los jugadores', () => {
     expect(ffa.mode).toBe('ffa')
     expect(ffa.size).toBe(9)

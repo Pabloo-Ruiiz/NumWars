@@ -26,21 +26,21 @@ Proyecto de DWEC (2º DAW): frontend en JavaScript Vanilla con Vite y backend en
 | Modo | Jugadores | Tablero | Duración | Origen |
 |---|---|---|---|---|
 | **Duelo 1 vs 1** (`duel`) | 2: azul contra naranja, en esquinas opuestas | 7 × 7 | 90 s | El que pide el enunciado |
-| **Tots contra tots** (`ffa`) | 4: azul, violeta, naranja y rosa, uno en cada esquina | 9 × 9 | 120 s | **Ampliación** del enunciado |
+| **Todos contra todos** (`ffa`) | 4: azul, violeta, naranja y rosa, uno en cada esquina | 9 × 9 | 120 s | **Ampliación** del enunciado |
 
 Las reglas de movimiento son las mismas en los dos modos. La lógica del juego (`src/game/`) no supone ningún tamaño de tablero ni número de jugadores: los saca de la configuración del modo.
 
-Además hay un **modo entrenamiento** local (`/entrenament`), sin servidor y sin sesión, con rivales que no se mueven y un botón de recarga manual, para aprender las reglas en cualquiera de los dos tableros.
+Además hay un **modo entrenamiento** local (`/entrenamiento`), sin servidor y sin sesión, con rivales que no se mueven y un botón de recarga manual, para aprender las reglas en cualquiera de los dos tableros.
 
 ## Páginas
 
 | Ruta | Acceso | Contenido |
 |---|---|---|
-| `/login`, `/registre` | Sin sesión | Inicio de sesión y registro (nombre, correo y contraseña) |
+| `/login`, `/registro` | Sin sesión | Inicio de sesión y registro (nombre, correo y contraseña) |
 | `/` | Con sesión | Página principal: crear sala de cada modo, salas que esperan rival (en tiempo real), tus salas y un ranking resumido |
 | `/ranking` | Con sesión | Ranking global con una pestaña por modo |
 | `/partida/:id` | Con sesión | La partida en línea |
-| `/entrenament` | Pública | Entrenamiento local |
+| `/entrenamiento` | Pública | Entrenamiento local |
 
 El router es propio (History API) y el `rewrite` de `vercel.json` sirve `index.html` en cualquier ruta.
 
@@ -83,7 +83,7 @@ Las reglas son propias, no copian 2048 ni ExponenTile.
 
 - Cada jugador empieza en su esquina con **10 de energía**.
 - El resto de casillas son **neutrales** con una defensa aleatoria entre **1 y 5**.
-- El tablero es **simétrico** para que ninguna esquina tenga ventaja: rotación de 180° en el duelo y de 90° en tots contra tots. Se sortea una defensa por grupo de simetría y se copia a todas sus casillas.
+- El tablero es **simétrico** para que ninguna esquina tenga ventaja: rotación de 180° en el duelo y de 90° en todos contra todos. Se sortea una defensa por grupo de simetría y se copia a todas sus casillas.
 
 ### Movimientos
 
@@ -169,7 +169,7 @@ En el cambio a `playing` y en el cierre, el `PATCH` lleva el filtro del estado a
 | `seat` | smallint 0-3 | Único por partida: si dos jugadores cogen el mismo asiento a la vez, solo entra uno y el otro prueba el siguiente |
 | `color` | text | Lo fija el asiento: 0 azul, 1 violeta, 2 naranja, 3 rosa. En el duelo solo existen los asientos 0 y 2 (esquinas opuestas). |
 | `joined_at` | timestamptz | |
-| `eliminated_at` | timestamptz | Cuándo se quedó sin territorios (tots contra tots). Ordena a los eliminados en la clasificación. |
+| `eliminated_at` | timestamptz | Cuándo se quedó sin territorios (todos contra todos). Ordena a los eliminados en la clasificación. |
 | `final_position` | smallint 1-4 | Resultado. Una vez escrito, la fila ya no se puede modificar. |
 | `final_score` | integer | Puntos finales |
 
@@ -240,7 +240,7 @@ Son funciones puras: se testean con datos, sin DOM, sin red y sin relojes reales
 | `board.test.js` | 46 | Configuración de los dos modos; conversión fila/columna ↔ índice; lectura y escritura **sin mutar** el tablero original; tablero inicial de 7 × 7 y 9 × 9: esquinas con 10, defensas entre 1 y 5, simetría de 180° y de 90°, y misma semilla → mismo tablero |
 | `energy.test.js` | 17 | Tick actual (antes de empezar, durante, al final y después); recarga con tope de 15; las neutrales no se recargan; `last_tick` nunca retrocede; errores con ticks no válidos |
 | `moves.test.js` | 62 | Adyacencia (sin diagonales); todos los errores de validación (fuera del tablero, no adyacente, origen ajeno, energía insuficiente, destino lleno, ataque sin efecto, jugador no válido, partida terminada); conquista y desgaste con sus fórmulas exactas, incluidos los límites (ataque = defensa); refuerzo hasta 15; movimientos con la energía recargada por los ticks; el mismo juego en el 9 × 9 con 4 jugadores |
-| `score.test.js` | 36 | Puntos (territorios × 5 + energía); la secuencia de ejemplo de la propuesta paso a paso; final por tiempo y por eliminación; empates y posiciones compartidas; orden de los eliminados en tots contra tots |
+| `score.test.js` | 36 | Puntos (territorios × 5 + energía); la secuencia de ejemplo de la propuesta paso a paso; final por tiempo y por eliminación; empates y posiciones compartidas; orden de los eliminados en todos contra todos |
 | `sync.test.js` | 18 | Movimiento optimista y tablero mostrado; **dos movimientos rápidos seguidos sobre la misma casilla** (versiones encadenadas y dependencia); confirmar y rechazar (vuelta al estado oficial y descarte de los dependientes); cambios remotos aplicados, ignorados (versión vieja o duplicada) o con salto de versión; desfase del reloj con la mediana |
 
 ### Comunicación con el servidor (`tests/api/`)
@@ -258,7 +258,7 @@ No se llama nunca a Supabase de verdad. Los clientes de la API reciben sus depen
 | `config.test.js` | 11 | Lectura y validación de `VITE_SUPABASE_URL` y `VITE_SUPABASE_KEY`: ausentes o vacías, URL no válida, barra final, `https` obligatorio salvo en `localhost`, y que el mensaje de error nunca muestre la clave |
 | `auth.test.js` | 35 | Registro, login y logout; sesión guardada y restaurada; renovación del token antes de caducar; sesión caducada; avisos de cambio de sesión |
 | `rest.test.js` | 39 | `select`, `insert`, `update`, `delete` y `rpc` contra PostgREST; todos los filtros (`eq`, `in`, `is.null`…); orden, límite y conteo; tablas embebidas; traducción de errores de Postgres (duplicado, permisos, restricciones) |
-| `games.test.js` | 56 | Crear, listar, unirse y salir de salas; asiento ocupado a la vez por dos jugadores; sala llena; inicio de la partida una sola vez; lectura del tablero y del ranking; `applyMove` con control de versión: conflicto, deshacer y fallo al deshacer; cierre y resultados escritos una sola vez; eliminaciones de tots contra tots |
+| `games.test.js` | 56 | Crear, listar, unirse y salir de salas; asiento ocupado a la vez por dos jugadores; sala llena; inicio de la partida una sola vez; lectura del tablero y del ranking; `applyMove` con control de versión: conflicto, deshacer y fallo al deshacer; cierre y resultados escritos una sola vez; eliminaciones de todos contra todos |
 | `realtime.test.js` | 36 | Conexión y unión al canal (`phx_join`, respuesta y tiempo de espera); conversión de los eventos de `cells`; heartbeat cada 25 s; reconexión con espera creciente y nueva suscripción; cambio de token; salida y desconexión |
 | `clock.test.js` | 4 | Medición del desfase con varias muestras y la mediana; respuestas de error que sí traen hora; sin ninguna hora del servidor |
 

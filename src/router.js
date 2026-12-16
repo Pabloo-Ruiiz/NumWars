@@ -5,7 +5,7 @@
 // - view(outlet, context): pinta la página en `outlet` y puede devolver una función
 //   para desmontarla (parar temporizadores, quitar listeners...).
 // - access: 'public' (por defecto), 'private' (requiere sesión) o 'guest' (solo sin
-//   sesión, como /login y /registre).
+//   sesión, como /login y /registro).
 //
 // La parte pura (matchRoute, resolveNavigation) no toca el DOM y se testea con Vitest.
 

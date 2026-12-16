@@ -5,10 +5,10 @@ const view = () => {}
 const routes = [
   { path: '/', view, access: 'private' },
   { path: '/login', view, access: 'guest' },
-  { path: '/registre', view, access: 'guest' },
+  { path: '/registro', view, access: 'guest' },
   { path: '/ranking', view },
   { path: '/partida/:id', view, access: 'private' },
-  { path: '/entrenament', view },
+  { path: '/entrenamiento', view },
 ]
 const notFound = { path: '*', view }
 
@@ -100,7 +100,7 @@ describe('resolveNavigation', () => {
       type: 'redirect',
       to: '/ranking',
     })
-    expect(resolveNavigation(routes, notFound, '/registre', true).type).toBe('redirect')
+    expect(resolveNavigation(routes, notFound, '/registro', true).type).toBe('redirect')
   })
 
   it('login sin sesión se pinta', () => {

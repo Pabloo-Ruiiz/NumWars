@@ -1,5 +1,5 @@
 // Página de entrenamiento local: el jugador azul contra rivales que no se mueven.
-// Modo duel (1 rival, 7 × 7) o tots contra tots (3 rivales, 9 × 9).
+// Modo duel (1 rival, 7 × 7) o todos contra todos (3 rivales, 9 × 9).
 // Solo usa la lógica de src/game/; aquí no hay reglas del juego, solo DOM y estado de la vista.
 // Estructura según el mockup de escritorio de la sección 9 de la propuesta.
 
@@ -44,8 +44,8 @@ export function mountTraining(root) {
         <label class="topbar__mode">
           <span class="visually-hidden">Modo de juego</span>
           <select class="select" data-mode>
-            <option value="${MODE.DUEL}">Duel · 1 rival · 7 × 7</option>
-            <option value="${MODE.FFA}">Tots contra tots · 3 rivales · 9 × 9</option>
+            <option value="${MODE.DUEL}">Duelo · 1 rival · 7 × 7</option>
+            <option value="${MODE.FFA}">Todos contra todos · 3 rivales · 9 × 9</option>
           </select>
         </label>
       </header>
