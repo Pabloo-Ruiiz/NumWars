@@ -8,6 +8,9 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.js'],
+    // Reutiliza los workers entre ficheros de test (más rápido). Los tests que
+    // sustituyen globales (fetch, WebSocket, localStorage) los restauran ellos mismos.
+    isolate: false,
     coverage: {
       provider: 'v8',
       // Solo se mide la lógica del juego y la comunicación con Supabase.
