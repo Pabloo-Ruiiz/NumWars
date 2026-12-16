@@ -1,6 +1,9 @@
 /* Armazón de la aplicación: menú superior común y contenedor de páginas. */
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
   font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--text-lg);

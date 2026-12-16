@@ -12,6 +12,7 @@
 /* Barra superior discreta */
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
@@ -55,7 +56,7 @@
 
 .scoreboard__player .scoreboard__name { color: var(--faction); }
 
-.scoreboard__points { font-family: var(--font-display); font-size: var(--text-xl); }
+.scoreboard__points { display: inline-block; font-family: var(--font-display); font-size: var(--text-xl); }
 .scoreboard__time { font-family: var(--font-display); font-size: var(--text-2xl); }
 .scoreboard__detail { font-size: var(--text-sm); }
 
@@ -194,6 +195,9 @@ kbd {
   border-radius: var(--radius-card);
 }
 
+/* Filas ARIA del tablero (role="row"): no generan caja, las casillas siguen en el grid. */
+.board__row { display: contents; }
+
 .cell {
   position: relative;
   aspect-ratio: 1;
@@ -225,16 +229,25 @@ kbd {
 }
 
 .cell--neutral { color: var(--color-text-muted); }
-.cell--neutral .cell__mark { opacity: 0.45; }
+.cell--neutral .cell__mark { opacity: 0.7; }
 .cell--blue { background: var(--color-blue-cell); color: #fff; }
 .cell--orange { background: var(--color-orange-cell); color: #fff; }
 .cell--purple { background: var(--color-purple-cell); color: #fff; }
 .cell--pink { background: var(--color-pink-cell); color: #fff; }
 
-.cell:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--color-text-muted); }
+.cell:hover:not([aria-disabled='true']) { box-shadow: inset 0 0 0 2px var(--color-text-muted); }
 
 /* Origen seleccionado: contorno blanco de 3 px */
 .cell.is-selected { box-shadow: 0 0 0 3px var(--color-text); }
+
+/* Foco de teclado: anillo ámbar separado de la casilla, distinto del origen seleccionado (blanco). */
+.cell:focus-visible {
+  outline: 3px solid var(--color-special);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.cell.is-target:focus-visible { outline-style: solid; outline-offset: 2px; }
 
 /* Destino válido: contorno verde discontinuo y un punto, no solo color */
 .cell.is-target {
@@ -253,13 +266,41 @@ kbd {
   background: var(--color-success);
 }
 
-.cell:disabled { cursor: default; }
+.cell[aria-disabled='true'] { cursor: default; }
 
-/* Cambio de propietario: pulso breve (se anula con prefers-reduced-motion) */
+/* Animaciones cortas (120-200 ms). Solo transform, opacity y filter: no mueven el resto del
+   tablero, no bloquean los clics y prefers-reduced-motion las anula (base.css). */
+
+/* Cambio de propietario: la casilla «entra» con un pulso y un destello. */
 .cell.is-changed { animation: cell-pop var(--duration-base) var(--ease); }
 
 @keyframes cell-pop {
-  from { transform: scale(0.85); }
+  from { transform: scale(0.85); filter: brightness(1.5); }
+  to { transform: scale(1); filter: brightness(1); }
+}
+
+/* Desgaste: la casilla resiste, tiembla un poco y se oscurece un instante. */
+.cell.is-worn { animation: cell-wear 160ms var(--ease); }
+
+@keyframes cell-wear {
+  0% { transform: translateX(0); filter: brightness(0.7); }
+  30% { transform: translateX(-3px); }
+  60% { transform: translateX(3px); }
+  100% { transform: translateX(0); filter: brightness(1); }
+}
+
+/* Puntuación: pequeño salto, en verde si sube y en rojo si baja. */
+.scoreboard__points { transform-origin: center; }
+.scoreboard__points.is-up { animation: score-up var(--duration-base) var(--ease); }
+.scoreboard__points.is-down { animation: score-down var(--duration-base) var(--ease); }
+
+@keyframes score-up {
+  from { transform: scale(1.12); color: var(--color-success); }
+  to { transform: scale(1); }
+}
+
+@keyframes score-down {
+  from { transform: scale(0.9); color: var(--color-error); }
   to { transform: scale(1); }
 }
 
@@ -382,3 +423,25 @@ kbd {
 .faction--orange { color: var(--color-orange); }
 .faction--purple { color: var(--color-purple); }
 .faction--pink { color: var(--color-pink); }
+
+/* El selector de modo del entrenamiento ocupa como mucho el ancho disponible. */
+.topbar__mode { max-width: 100%; }
+.topbar__mode .select { max-width: 100%; }
+
+/* Ayuda plegable: abierta en pantallas grandes, plegada en móvil (lo decide la vista). */
+.help-box > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  cursor: pointer;
+  list-style: none;
+}
+
+.help-box > summary::-webkit-details-marker { display: none; }
+.help-box > summary::after { content: '+'; margin-left: auto; color: var(--color-text-muted); }
+.help-box[open] > summary::after { content: '−'; }
+
+/* Móvil: menos margen interior del tablero para que las casillas 7 × 7 lleguen a 44 px. */
+@media (max-width: 639px) {
+  .board { padding: var(--space-1); }
+}

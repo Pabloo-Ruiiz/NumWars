@@ -17,6 +17,7 @@ import {
 import { currentTick, effectiveEnergy, materializeCell } from '../game/energy.js'
 import { isAdjacent, validateMove, playMove } from '../game/moves.js'
 import { calculateScore, rankPlayers, determineWinner } from '../game/score.js'
+import { buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
 import '../styles/game.css'
 
 const PLAYER = OWNER.BLUE
@@ -55,13 +56,15 @@ export function mountTraining(root) {
         <aside class="card panel" aria-labelledby="panel-me-title">
           <h2 class="card__title" id="panel-me-title">Tú</h2>
           <dl class="stats" data-me></dl>
-          <h3 class="panel__subtitle">Ayuda</h3>
+          <details class="help-box" data-help>
+            <summary class="panel__subtitle">Ayuda</summary>
           <ul class="help">
             <li>Selecciona una casilla tuya y después una adyacente.</li>
             <li>Si es tuya, la refuerzas; si no, la atacas.</li>
             <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
-            <li><kbd>Esc</kbd> cancela la selección.</li>
+            <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
           </ul>
+          </details>
           <div class="panel__actions">
             <button type="button" class="btn btn--primary btn--block" data-action="restart">
               Reiniciar con nueva semilla
@@ -74,7 +77,7 @@ export function mountTraining(root) {
         </aside>
 
         <div class="board-wrap">
-          <div class="board" role="grid"></div>
+          <div class="board" role="grid" aria-label="Tablero"></div>
         </div>
 
         <aside class="card panel" aria-labelledby="panel-side-title">
@@ -83,7 +86,7 @@ export function mountTraining(root) {
         </aside>
       </div>
 
-      <p class="game__status" data-message aria-live="polite"></p>
+      <p class="game__status" data-message role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
   `
 
@@ -105,7 +108,10 @@ export function mountTraining(root) {
   let startsAt
   let endsAt
   let cellEls = []
-  let previousOwners = []
+  // Estado pintado en el render anterior, para animar solo lo que cambia.
+  let previousCells = [] // [{ owner, energy }]
+  let previousPoints = {} // { jugador: puntos }
+  let movedFrom = -1 // origen del último movimiento (pierde energía, pero no es desgaste)
   let timerEl = null
   let shownTime = ''
   let selected = null // { row, col } del origen seleccionado
@@ -124,21 +130,15 @@ export function mountTraining(root) {
   }
 
   // Crea las casillas del tablero (7 × 7 o 9 × 9); en cada render solo se actualizan.
+  // El Tab entra en el tablero por la casilla inicial del jugador.
   function buildBoard() {
-    boardEl.replaceChildren()
-    boardEl.style.setProperty('--size', board.size)
     boardEl.setAttribute('aria-label', `Tablero ${board.size} por ${board.size}`)
-    cellEls = board.cells.map((_, index) => {
-      const { row, col } = fromIndex(board, index)
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'cell'
-      button.innerHTML = '<span class="cell__mark" aria-hidden="true"></span><span class="cell__value tabular"></span>'
-      button.addEventListener('click', () => onCellClick(row, col))
-      boardEl.append(button)
-      return button
-    })
-    previousOwners = board.cells.map((cell) => cell.owner)
+    const grid = buildBoardGrid(boardEl, board.size, onCellClick)
+    cellEls = grid.cells
+    const start = fromIndex(board, board.cells.findIndex((cell) => cell.owner === PLAYER))
+    grid.setEntry(start.row, start.col)
+    previousCells = []
+    previousPoints = {}
   }
 
   // Marcadores: la mitad de los jugadores a cada lado del reloj (blau | temps | taronja).
@@ -235,6 +235,7 @@ export function mountTraining(root) {
       const move = playMove(board, PLAYER, selected, target, clock())
       if (move.ok) {
         board = applyChanges(board, move.changes)
+        movedFrom = selected.row * board.size + selected.col
         selected = null
         setMessage(describeMove(move), 'success')
         checkEnd()
@@ -296,23 +297,24 @@ export function mountTraining(root) {
       const energy = effectiveEnergy(cell, tick)
       const el = cellEls[index]
       const target = isTarget(row, col)
-      el.querySelector('.cell__mark').textContent = MARK[cell.owner]
-      el.querySelector('.cell__value').textContent = String(energy)
-      el.className = `cell cell--${cell.owner}`
-      el.classList.toggle('is-selected', selected?.row === row && selected?.col === col)
-      el.classList.toggle('is-target', target)
-      // Animación breve cuando la casilla cambia de dueño.
-      if (previousOwners[index] !== cell.owner) {
-        el.classList.add('is-changed')
-        el.addEventListener('animationend', () => el.classList.remove('is-changed'), { once: true })
-      }
-      el.disabled = result.finished
-      el.setAttribute(
-        'aria-label',
-        `Fila ${row + 1}, columna ${col + 1}: ${LABEL[cell.owner]}, ${energy}${target ? ', destino válido' : ''}`,
-      )
+      paintCell(el, {
+        row,
+        col,
+        owner: cell.owner,
+        energy,
+        mark: MARK[cell.owner],
+        label: LABEL[cell.owner],
+        selected: selected?.row === row && selected?.col === col,
+        target,
+        disabled: result.finished,
+      })
+      // Conquista o desgaste (los rivales no se mueven: cualquier bajada que no sea mi origen
+      // es un ataque mío).
+      const animation = cellAnimation(previousCells[index], { owner: cell.owner, energy }, index !== movedFrom)
+      if (animation) pulse(el, animation)
+      previousCells[index] = { owner: cell.owner, energy }
     })
-    previousOwners = board.cells.map((cell) => cell.owner)
+    movedFrom = -1
   }
 
   function renderScores(scores) {
@@ -320,6 +322,8 @@ export function mountTraining(root) {
       const { territories, points } = scores[player]
       const el = scoreboardEl.querySelector(`[data-player="${player}"]`)
       el.querySelector('[data-points]').textContent = String(points)
+      bumpScore(el.querySelector('.scoreboard__points'), previousPoints[player], points)
+      previousPoints[player] = points
       el.querySelector('[data-detail]').textContent =
         territories === 0 ? 'eliminado' : `${territories} ${territories === 1 ? 'territorio' : 'territorios'}`
       el.classList.toggle('is-eliminated', territories === 0)
@@ -372,7 +376,8 @@ export function mountTraining(root) {
     const scores = result.finished ? result.scores : calculateScore(board, tick)
     renderScores(scores)
     renderPanels(scores)
-    messageEl.textContent = message
+    // Región aria-live: solo se escribe si el mensaje cambia, para no repetirlo en cada recarga.
+    if (messageEl.textContent !== message) messageEl.textContent = message
     messageEl.dataset.kind = messageKind
   }
 
@@ -382,6 +387,9 @@ export function mountTraining(root) {
   })
   rechargeEl.addEventListener('click', manualRecharge)
   restartEl.addEventListener('click', newGame)
+  // Ayuda plegada en móvil (menos de 640 px) y abierta en el resto.
+  $('[data-help]').open = !matchMedia('(max-width: 639px)').matches
+
   document.addEventListener('keydown', onKeyDown)
 
   newGame()

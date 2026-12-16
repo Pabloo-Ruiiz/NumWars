@@ -53,7 +53,7 @@ export function mountLobby(outlet, { navigate }) {
             <h2 class="card__title" id="rooms-title">Salas disponibles</h2>
             <button type="button" class="btn btn--secondary btn--small" data-refresh>Actualizar</button>
           </div>
-          <div data-rooms aria-live="polite" aria-busy="true"></div>
+          <div data-rooms aria-busy="true"></div>
         </section>
 
         <section class="card" aria-labelledby="ranking-title">

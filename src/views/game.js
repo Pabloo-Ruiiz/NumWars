@@ -9,7 +9,7 @@ import { auth } from '../api/auth.js'
 import { measureClockOffset } from '../api/clock.js'
 import { eliminationOrder, games, GAME_ERROR } from '../api/games.js'
 import { realtime } from '../api/realtime.js'
-import { applyChanges, createBoard, fromIndex, getCell } from '../game/board.js'
+import { applyChanges, createBoard, fromIndex, getCell, OWNER } from '../game/board.js'
 import { currentTick, effectiveEnergy } from '../game/energy.js'
 import { isAdjacent, playMove, validateMove } from '../game/moves.js'
 import { calculateScore, determineWinner, rankPlayers, TERRITORY_POINTS } from '../game/score.js'
@@ -27,6 +27,7 @@ import {
   viewBoard,
 } from '../game/sync.js'
 import { escapeHtml } from './dom.js'
+import { buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
 import '../styles/game.css'
 
 const LOOP_MS = 200
@@ -35,7 +36,6 @@ const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]]
 const LABEL = { blue: 'Azul', purple: 'Violeta', orange: 'Naranja', pink: 'Rosa', neutral: 'Neutral' }
 // Inicial de cada facción en la casilla (sección 7): la propiedad no depende solo del color.
 const MARK = { blue: 'B', purple: 'V', orange: 'T', pink: 'R', neutral: 'N' }
-const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
 
 const formatTime = (ms) => {
   const seconds = Math.ceil(Math.max(0, ms) / 1000)
@@ -64,13 +64,15 @@ export function mountGame(outlet, { params, navigate }) {
         <aside class="card panel" aria-labelledby="game-me-title">
           <h2 class="card__title" id="game-me-title">Tú</h2>
           <dl class="stats" data-me></dl>
-          <h3 class="panel__subtitle">Ayuda</h3>
+          <details class="help-box" data-help>
+            <summary class="panel__subtitle">Ayuda</summary>
           <ul class="help">
             <li>Selecciona una casilla tuya y después una adyacente.</li>
             <li>Si es tuya, la refuerzas; si no, la atacas.</li>
             <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
             <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
           </ul>
+          </details>
         </aside>
 
         <div class="board-wrap">
@@ -87,7 +89,7 @@ export function mountGame(outlet, { params, navigate }) {
         </aside>
       </div>
 
-      <p class="game__status" data-message aria-live="polite">Cargando la partida…</p>
+      <p class="game__status" data-message role="status" aria-live="polite" aria-atomic="true">Cargando la partida…</p>
 
       <section class="card result" data-result hidden aria-labelledby="result-title" tabindex="-1">
         <h2 class="result__title" id="result-title" data-result-title></h2>
@@ -134,7 +136,11 @@ export function mountGame(outlet, { params, navigate }) {
   let offset = 0
   let selected = null
   let cellEls = []
-  let previousOwners = []
+  // Estado pintado en el render anterior, para animar solo lo que cambia.
+  let previousCells = [] // [{ owner, energy }]
+  let previousPoints = {} // { color: puntos }
+  let movedFrom = -1 // origen de mi último movimiento local (pierde energía, pero no es desgaste)
+  let woreAt = -1 // casilla rival que acabo de desgastar
   let renderedTick = -1
   let shownTime = ''
   let shownCountdown = ''
@@ -181,8 +187,10 @@ export function mountGame(outlet, { params, navigate }) {
     }
   }
 
+  // Región aria-live: errores, cambios importantes y resultado. Las recargas de energía no
+  // pasan por aquí, y un mensaje igual al anterior no se vuelve a escribir (ni a anunciar).
   function setMessage(text, kind = 'info') {
-    messageEl.textContent = text
+    if (messageEl.textContent !== text) messageEl.textContent = text
     messageEl.dataset.kind = kind
   }
 
@@ -381,6 +389,8 @@ export function mountGame(outlet, { params, navigate }) {
       const result = playMove(board, myColor, selected, target, clock())
       if (result.ok) {
         sync = applyOptimistic(sync, result.changes).state
+        movedFrom = selected.row * board.size + selected.col
+        woreAt = result.type === 'wear' ? row * board.size + col : -1
         selected = null
         setMessage(describeMove(result), 'success')
         pump()
@@ -404,22 +414,13 @@ export function mountGame(outlet, { params, navigate }) {
     render()
   }
 
+  // Esc cancela la selección; las flechas las gestiona el propio tablero (boardGrid.js).
   function onKeyDown(event) {
     if (event.key === 'Escape' && selected) {
       selected = null
       setMessage('Selección cancelada.')
       render()
-      return
     }
-    // Flechas: mover el foco por la matriz.
-    const step = ARROWS[event.key]
-    const index = cellEls.indexOf(document.activeElement)
-    if (!step || index === -1) return
-    event.preventDefault()
-    const size = sync.official.size
-    const row = Math.min(size - 1, Math.max(0, Math.floor(index / size) + step[0]))
-    const col = Math.min(size - 1, Math.max(0, (index % size) + step[1]))
-    cellEls[row * size + col].focus()
   }
 
   // ---- Bucle: cuenta atrás, reloj, regeneración y final -----------------------
@@ -593,24 +594,18 @@ export function mountGame(outlet, { params, navigate }) {
   const playerName = (color) =>
     `<span class="faction faction--${color}">${LABEL[color]}</span> ${escapeHtml(byColor[color]?.username ?? '')}`
 
+  // El Tab entra en el tablero por la casilla inicial del jugador (o la primera si ya no tiene).
   function buildBoard() {
     const board = sync.official
     boardEl.classList.remove('board--loading')
     boardEl.setAttribute('aria-busy', 'false')
-    boardEl.style.setProperty('--size', board.size)
     boardEl.setAttribute('aria-label', `Tablero ${board.size} por ${board.size}`)
-    boardEl.replaceChildren()
-    cellEls = board.cells.map((_, index) => {
-      const { row, col } = fromIndex(board, index)
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'cell'
-      button.innerHTML = '<span class="cell__mark" aria-hidden="true"></span><span class="cell__value tabular"></span>'
-      button.addEventListener('click', () => onCellClick(row, col))
-      boardEl.append(button)
-      return button
-    })
-    previousOwners = board.cells.map((cell) => cell.owner)
+    const grid = buildBoardGrid(boardEl, board.size, onCellClick)
+    cellEls = grid.cells
+    const mine = Math.max(0, board.cells.findIndex((cell) => cell.owner === myColor))
+    const start = fromIndex(board, mine)
+    grid.setEntry(start.row, start.col)
+    previousCells = []
   }
 
   function buildScoreboard() {
@@ -631,6 +626,7 @@ export function mountGame(outlet, { params, navigate }) {
       </div>
       ${colors.slice(half).map(block).join('')}`
     shownTime = ''
+    previousPoints = {}
   }
 
   const statsList = (items) =>
@@ -649,28 +645,36 @@ export function mountGame(outlet, { params, navigate }) {
       const energy = effectiveEnergy(cell, tick)
       const el = cellEls[index]
       const isTarget = targets.some((t) => t.row === row && t.col === col)
-      el.querySelector('.cell__mark').textContent = MARK[cell.owner]
-      el.querySelector('.cell__value').textContent = String(energy)
-      el.className = `cell cell--${cell.owner}`
-      el.classList.toggle('is-selected', selected?.row === row && selected?.col === col)
-      el.classList.toggle('is-target', isTarget)
-      if (previousOwners[index] !== cell.owner) {
-        el.classList.add('is-changed')
-        el.addEventListener('animationend', () => el.classList.remove('is-changed'), { once: true })
-      }
-      el.disabled = !playable
-      el.setAttribute(
-        'aria-label',
-        `Fila ${row + 1}, columna ${col + 1}: ${LABEL[cell.owner]}, ${energy}${isTarget ? ', destino válido' : ''}`,
-      )
+      paintCell(el, {
+        row,
+        col,
+        owner: cell.owner,
+        energy,
+        mark: MARK[cell.owner],
+        label: LABEL[cell.owner],
+        selected: selected?.row === row && selected?.col === col,
+        target: isTarget,
+        disabled: !playable,
+      })
+      // Una bajada de energía es desgaste si la he causado yo o si la casilla es neutral o mía
+      // (y no es el origen de mi movimiento): los rivales solo bajan sus casillas moviendo.
+      const wasAttacked =
+        index === woreAt ||
+        (index !== movedFrom && (cell.owner === OWNER.NEUTRAL || cell.owner === myColor))
+      const animation = cellAnimation(previousCells[index], { owner: cell.owner, energy }, wasAttacked)
+      if (animation) pulse(el, animation)
+      previousCells[index] = { owner: cell.owner, energy }
     })
-    previousOwners = board.cells.map((cell) => cell.owner)
+    movedFrom = -1
+    woreAt = -1
 
     const scores = calculateScore(board, tick)
     for (const color of board.players) {
       const { territories, points } = scores[color]
       const el = scoreboardEl.querySelector(`[data-player="${color}"]`)
       el.querySelector('[data-points]').textContent = String(points)
+      bumpScore(el.querySelector('.scoreboard__points'), previousPoints[color], points)
+      previousPoints[color] = points
       el.querySelector('[data-detail]').textContent =
         territories === 0 ? 'eliminado' : `${territories} ${territories === 1 ? 'territorio' : 'territorios'}`
       el.classList.toggle('is-eliminated', territories === 0)
@@ -730,6 +734,9 @@ export function mountGame(outlet, { params, navigate }) {
       setMessage(`No se ha podido crear la sala. ${error.message}`, 'error')
     }
   })
+
+  // Ayuda plegada en móvil (menos de 640 px) y abierta en el resto.
+  $('[data-help]').open = !matchMedia('(max-width: 639px)').matches
 
   document.addEventListener('keydown', onKeyDown)
   load()

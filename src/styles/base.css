@@ -87,3 +87,6 @@ code {
     scroll-behavior: auto !important;
   }
 }
+
+/* El atributo hidden siempre oculta, aunque la clase del elemento fije display (flex, grid...). */
+[hidden] { display: none !important; }

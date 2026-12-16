@@ -38,13 +38,13 @@ export function mountRanking(outlet) {
             <tr>
               <th scope="col">#</th>
               <th scope="col">Jugador</th>
-              <th scope="col" class="num">Victorias</th>
-              <th scope="col" class="num">Derrotas</th>
-              <th scope="col" class="num">Empates</th>
-              <th scope="col" class="num">Partidas</th>
+              <th scope="col" class="num"><span class="th-long">Victorias</span><abbr class="th-short" title="Victorias">V</abbr></th>
+              <th scope="col" class="num"><span class="th-long">Derrotas</span><abbr class="th-short" title="Derrotas">D</abbr></th>
+              <th scope="col" class="num"><span class="th-long">Empates</span><abbr class="th-short" title="Empates">E</abbr></th>
+              <th scope="col" class="num"><span class="th-long">Partidas</span><abbr class="th-short" title="Partidas">PJ</abbr></th>
             </tr>
           </thead>
-          <tbody data-body aria-live="polite"></tbody>
+          <tbody data-body></tbody>
         </table>
       </div>
       <p class="muted page__note">
