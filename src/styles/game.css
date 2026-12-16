@@ -1,4 +1,4 @@
-/* Pantalla de partida (secciÃ³n 9 de la propuesta): /partida/:id y /entrenamiento. */
+/* Pantalla de partida (sección 9 de la propuesta): /partida/:id y /entrenamiento. */
 
 .game {
   max-width: var(--content-max);
@@ -24,7 +24,7 @@
 
 .topbar__title { font-size: var(--text-sm); }
 
-/* Marcadores: bloques simÃ©tricos alrededor del reloj */
+/* Marcadores: bloques simétricos alrededor del reloj */
 .scoreboard {
   display: grid;
   grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
@@ -150,7 +150,7 @@ kbd {
   color: var(--faction);
 }
 
-/* ClasificaciÃ³n en directo (todos contra todos) */
+/* Clasificación en directo (todos contra todos) */
 .ranking {
   margin: 0;
   padding: 0;
@@ -177,7 +177,7 @@ kbd {
   text-decoration: line-through;
 }
 
-/* Tablero: casillas cuadradas y homogÃ©neas */
+/* Tablero: casillas cuadradas y homogéneas */
 .board-wrap {
   width: 100%;
   max-width: 640px;
@@ -208,7 +208,7 @@ kbd {
   border-radius: var(--radius-cell);
   background: var(--color-neutral);
   color: var(--color-text);
-  /* El nÃºmero escala con el ancho del tablero y el nÃºmero de columnas. */
+  /* El número escala con el ancho del tablero y el número de columnas. */
   font-size: calc(100cqi / var(--size, 7) * 0.36);
   cursor: pointer;
   touch-action: manipulation;
@@ -228,8 +228,8 @@ kbd {
   opacity: 0.75;
 }
 
-/* Generador (secciÃ³n 6): icono âš¡ arriba a la derecha y borde Ã¡mbar por dentro. No depende
-   solo del color: tambiÃ©n lo dice el icono y el aria-label (Â«generadorÂ»). */
+/* Generador (sección 6): icono ⚡ arriba a la derecha y borde ámbar por dentro. No depende
+   solo del color: también lo dice el icono y el aria-label («generador»). */
 .cell__special {
   position: absolute;
   top: 0.2em;
@@ -254,7 +254,7 @@ kbd {
 .cell.is-selected { box-shadow: 0 0 0 3px var(--color-text); }
 .cell.is-generator.is-selected { box-shadow: 0 0 0 3px var(--color-text), inset 0 0 0 2px var(--color-special); }
 
-/* Foco de teclado: anillo Ã¡mbar separado de la casilla, distinto del origen seleccionado (blanco). */
+/* Foco de teclado: anillo ámbar separado de la casilla, distinto del origen seleccionado (blanco). */
 .cell:focus-visible {
   outline: 3px solid var(--color-special);
   outline-offset: 2px;
@@ -263,7 +263,7 @@ kbd {
 
 .cell.is-target:focus-visible { outline-style: solid; outline-offset: 2px; }
 
-/* Destino vÃ¡lido: contorno verde discontinuo y un punto, no solo color */
+/* Destino válido: contorno verde discontinuo y un punto, no solo color */
 .cell.is-target {
   outline: 2px dashed var(--color-success);
   outline-offset: -2px;
@@ -285,7 +285,7 @@ kbd {
 /* Animaciones cortas (120-200 ms). Solo transform, opacity y filter: no mueven el resto del
    tablero, no bloquean los clics y prefers-reduced-motion las anula (base.css). */
 
-/* Cambio de propietario: la casilla Â«entraÂ» con un pulso y un destello. */
+/* Cambio de propietario: la casilla «entra» con un pulso y un destello. */
 .cell.is-changed { animation: cell-pop var(--duration-base) var(--ease); }
 
 @keyframes cell-pop {
@@ -303,7 +303,7 @@ kbd {
   100% { transform: translateX(0); filter: brightness(1); }
 }
 
-/* PuntuaciÃ³n: pequeÃ±o salto, en verde si sube y en rojo si baja. */
+/* Puntuación: pequeño salto, en verde si sube y en rojo si baja. */
 .scoreboard__points { transform-origin: center; }
 .scoreboard__points.is-up { animation: score-up var(--duration-base) var(--ease); }
 .scoreboard__points.is-down { animation: score-down var(--duration-base) var(--ease); }
@@ -358,7 +358,7 @@ kbd {
   .scoreboard__points { font-size: var(--text-lg); }
   .scoreboard__time { font-size: var(--text-xl); }
 
-  /* 4 jugadores: marcadores en 2 Ã— 2 con el reloj encima */
+  /* 4 jugadores: marcadores en 2 × 2 con el reloj encima */
   .scoreboard[data-players='4'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -371,7 +371,7 @@ kbd {
   .scoreboard[data-players='4'] .scoreboard__player { align-items: flex-start; text-align: left; }
 }
 
-/* Tablero de espera (partida todavÃ­a sin datos) */
+/* Tablero de espera (partida todavía sin datos) */
 .cell--placeholder { cursor: default; }
 
 .board--loading .cell--placeholder { animation: cell-wait 1.6s ease-in-out infinite alternate; }
@@ -381,7 +381,7 @@ kbd {
   to { opacity: 1; }
 }
 
-/* Panel de resultado (secciÃ³n 10) */
+/* Panel de resultado (sección 10) */
 .result {
   display: flex;
   flex-direction: column;
@@ -403,7 +403,7 @@ kbd {
   gap: var(--space-3);
 }
 
-/* Cuenta atrÃ¡s hasta starts_at, encima del tablero */
+/* Cuenta atrás hasta starts_at, encima del tablero */
 .board-wrap { position: relative; }
 
 .countdown {
@@ -423,7 +423,7 @@ kbd {
 .countdown__label { font-size: var(--text-sm); color: var(--color-text-muted); }
 .countdown__value { font-family: var(--font-display); font-size: 4rem; line-height: 1; }
 
-/* Panel de resultado de la partida en lÃ­nea */
+/* Panel de resultado de la partida en línea */
 .result { margin-top: var(--space-5); }
 .result:focus { outline: none; }
 .result[data-outcome='win'] .result__title { color: var(--color-success); }
@@ -442,7 +442,7 @@ kbd {
 .topbar__mode { max-width: 100%; }
 .topbar__mode .select { max-width: 100%; }
 
-/* Ayuda plegable: abierta en pantallas grandes, plegada en mÃ³vil (lo decide la vista). */
+/* Ayuda plegable: abierta en pantallas grandes, plegada en móvil (lo decide la vista). */
 .help-box > summary {
   display: flex;
   align-items: center;
@@ -453,9 +453,9 @@ kbd {
 
 .help-box > summary::-webkit-details-marker { display: none; }
 .help-box > summary::after { content: '+'; margin-left: auto; color: var(--color-text-muted); }
-.help-box[open] > summary::after { content: 'âˆ’'; }
+.help-box[open] > summary::after { content: '−'; }
 
-/* MÃ³vil: menos margen interior del tablero para que las casillas 7 Ã— 7 lleguen a 44 px. */
+/* Móvil: menos margen interior del tablero para que las casillas 7 × 7 lleguen a 44 px. */
 @media (max-width: 639px) {
   .board { padding: var(--space-1); }
 }
