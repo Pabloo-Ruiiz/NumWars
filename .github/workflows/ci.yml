@@ -1,7 +1,9 @@
 name: CI
 
+# Tests y cobertura en cada push (cualquier rama) y en cada pull request.
 on:
   push:
+  pull_request:
 
 jobs:
   coverage:

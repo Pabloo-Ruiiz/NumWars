@@ -45,6 +45,7 @@ Mantener la lógica del juego **separada del DOM**, en funciones puras, para pod
 npm run dev       # servidor de desarrollo
 npm run build     # build de producción
 npm run preview   # previsualizar el build
+npm run vercel-build  # lo que ejecuta Vercel: tests con cobertura y, si pasan, vite build
 npm test          # ejecutar los tests (vitest run)
 npm run coverage  # tests + cobertura de src/game y src/api (falla si < 100%)
 ```
