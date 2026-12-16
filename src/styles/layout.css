@@ -10,6 +10,15 @@
   letter-spacing: 0.12em;
   color: var(--color-text);
   text-decoration: none;
+  gap: var(--space-2);
+}
+
+/* Logo (public/favicon.svg): decorativo, el nombre va al lado en texto. */
+.brand__logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: none;
 }
 
 .skip-link {
@@ -22,18 +31,24 @@
 .skip-link:focus { top: var(--space-2); }
 
 .site-header {
+  position: relative;
+  z-index: 20;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
 
+/* Logo a la izquierda, enlaces centrados en la página y cuenta a la derecha. */
 .menu {
   max-width: var(--content-max);
   margin: 0 auto;
   padding: var(--space-3) var(--page-margin);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-5);
 }
+
+.menu__brand { justify-self: start; }
 
 .menu__links {
   display: flex;
@@ -55,23 +70,47 @@
   text-decoration: none;
 }
 
-.menu__link:hover { color: var(--color-text); }
+.menu__link {
+  position: relative;
+  transition: color var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease);
+}
 
-.menu__link[aria-current='page'] {
-  color: var(--color-text);
-  background: var(--color-bg);
+.menu__link:hover { color: var(--color-text); background: rgb(11 18 32 / 0.5); }
+
+/* Página actual: texto claro y una barra azul debajo. */
+.menu__link[aria-current='page'] { color: var(--color-text); }
+
+.menu__link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-blue);
 }
 
 .menu__account {
-  margin-left: auto;
+  justify-self: end;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
 
+/* Nombres largos: se recortan con «…» (el completo queda en title). */
 .menu__user {
+  max-width: 20ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   font-size: var(--text-sm);
+}
+
+@media (max-width: 899px) {
+  .menu__user { max-width: 10ch; }
 }
 
 .app-main:focus { outline: none; }
@@ -97,8 +136,20 @@
 .page__notice:empty { display: none; }
 .page__note { font-size: var(--text-sm); }
 
+/* En pantallas medianas y grandes la cabecera se queda fija arriba, translúcida. */
+@media (min-width: 640px) {
+  .site-header {
+    position: sticky;
+    top: 0;
+    background: rgb(18 29 46 / 0.82);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+  }
+}
+
 @media (max-width: 639px) {
   .menu {
+    display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-4);
   }
@@ -110,4 +161,5 @@
   }
 
   .menu__user { display: none; }
+  .menu__account { margin-left: auto; }
 }

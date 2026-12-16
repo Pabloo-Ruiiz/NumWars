@@ -1,0 +1,442 @@
+/* Página principal (lobby): portada centrada, los dos modos en simetría y, debajo, salas
+   disponibles y ranking en dos columnas iguales. El logo de NumWars hace de fondo. */
+
+.lobby {
+  position: relative;
+  isolation: isolate;
+  gap: var(--space-6);
+  padding-top: var(--space-7);
+  padding-bottom: var(--space-7);
+}
+
+/* ---- Fondo: el logo grande, centrado y tenue ------------------------------------- */
+
+/* Fijo respecto a la ventana para que quede centrado aunque la página haga scroll. Se
+   oscurece hacia los bordes con un degradado radial para que el contenido se lea bien. */
+.lobby__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, transparent 0 22%, var(--color-bg) 72%),
+    url('/favicon.svg') 50% 42% / min(78vmin, 760px) no-repeat;
+  opacity: 0.09;
+  animation: backdrop-in 900ms var(--ease-out) both;
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 0.09; transform: scale(1); }
+}
+
+/* ---- Portada ------------------------------------------------------------------------ */
+
+.lobby__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.lobby__title {
+  font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.lobby__lead {
+  max-width: 62ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  text-wrap: balance;
+}
+
+.lobby__lead strong { color: var(--color-text); font-weight: 600; }
+
+/* ---- Modos: dos tarjetas gemelas ----------------------------------------------------- */
+
+.lobby__modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.mode-tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease);
+}
+
+/* Filo de color arriba con los colores del modo: azul y naranja, o las cuatro facciones. */
+.mode-tile::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 3px;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: linear-gradient(90deg, var(--color-blue) 0 50%, var(--color-orange) 50% 100%);
+}
+
+.mode-tile--ffa::before {
+  background: linear-gradient(
+    90deg,
+    var(--color-blue) 0 25%,
+    var(--color-purple) 25% 50%,
+    var(--color-orange) 50% 75%,
+    var(--color-pink) 75% 100%
+  );
+}
+
+.mode-tile:hover {
+  border-color: #34485f;
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-2px);
+}
+
+.mode-tile__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mode-tile__title {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+}
+
+.mode-tile__pitch {
+  /* Siempre dos líneas: las dos tarjetas alinean datos y botón a la misma altura. */
+  min-height: calc(2 * 1.5em);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.mode-tile__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: rgb(11 18 32 / 0.6);
+}
+
+.mode-tile__facts > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-2) var(--space-1);
+}
+
+.mode-tile__facts > div + div { border-left: 1px solid var(--color-border); }
+
+.mode-tile__facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.mode-tile__facts dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+}
+
+/* Minitablero: la cuadrícula real del modo con sus esquinas y generadores. */
+.mini-board {
+  --cell: 9px;
+  display: grid;
+  grid-template-columns: repeat(var(--size), var(--cell));
+  gap: 3px;
+  padding: var(--space-2);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.mode-tile--duel .mini-board { --cell: 12px; }
+
+.mini-board__cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--color-neutral);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.mini-board__cell--blue { background: var(--color-blue-cell); }
+.mini-board__cell--orange { background: var(--color-orange-cell); }
+.mini-board__cell--purple { background: var(--color-purple-cell); }
+.mini-board__cell--pink { background: var(--color-pink-cell); }
+.mini-board__cell--generator { background: var(--color-special); }
+
+.mode-tile:hover .mini-board__cell--generator { transform: scale(1.25); }
+
+/* ---- Aviso y «Tus salas» ------------------------------------------------------------ */
+
+.lobby__notice {
+  align-self: center;
+  max-width: 60ch;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.lobby__mine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  border-color: rgb(251 191 36 / 0.45);
+}
+
+.lobby__mine .card__header { min-height: 0; }
+
+.lobby__mine .card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-special);
+}
+
+/* Punto de «en directo»: la sala espera rivales y el lobby la vigila. */
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-special);
+  box-shadow: 0 0 0 0 rgb(251 191 36 / 0.6);
+  animation: live-pulse 1.8s var(--ease-out) infinite;
+}
+
+@keyframes live-pulse {
+  to { box-shadow: 0 0 0 8px rgb(251 191 36 / 0); }
+}
+
+/* ---- Salas disponibles y ranking: dos columnas iguales ------------------------------ */
+
+.lobby__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: stretch;
+}
+
+.lobby__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.lobby__panel-body { flex: 1; }
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  /* La altura de las pestañas (44 px + su marco): las dos columnas alinean su cabecera. */
+  min-height: calc(var(--control-height) + 10px);
+}
+
+.card__header .card__title { margin: 0; }
+
+/* Estados vacíos, de carga y de error */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 160px;
+  height: 100%;
+  padding: var(--space-5);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
+.empty__title { font-weight: 600; }
+
+.empty--error {
+  border-color: rgb(248 113 113 / 0.6);
+  color: var(--color-error);
+}
+
+.empty .btn { margin-top: var(--space-3); }
+
+/* Lista de salas */
+.rooms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  background: rgb(11 18 32 / 0.55);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease);
+}
+
+.room:hover {
+  border-color: #34485f;
+  background: rgb(11 18 32 / 0.85);
+}
+
+.room__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.room__host {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room__mode {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.room__seats {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.room__pips { display: inline-flex; gap: 4px; }
+
+.seat {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid #3a4d66;
+}
+
+.seat.is-taken { border-color: transparent; }
+
+/* Los asientos se ocupan en orden y cada uno tiene su facción: en duel azul y naranja;
+   en todos contra todos azul, violeta, naranja y rosa. */
+.seat.is-taken:nth-child(1) { background: var(--color-blue); }
+.room--duel .seat.is-taken:nth-child(2) { background: var(--color-orange); }
+.room--ffa .seat.is-taken:nth-child(2) { background: var(--color-purple); }
+.room--ffa .seat.is-taken:nth-child(3) { background: var(--color-orange); }
+.room--ffa .seat.is-taken:nth-child(4) { background: var(--color-pink); }
+
+.room__occupancy { color: var(--color-text-muted); font-size: var(--text-xs); }
+
+/* Ranking resumido */
+.ranking-mini {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.ranking-mini__item {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+}
+
+.ranking-mini__item:nth-child(odd) { background: rgb(11 18 32 / 0.45); }
+
+.ranking-mini__pos {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Podio: oro, plata y bronce en el número */
+.is-top1 .ranking-mini__pos { color: var(--color-special); }
+.is-top2 .ranking-mini__pos { color: #cbd5e1; }
+.is-top3 .ranking-mini__pos { color: #f0a868; }
+
+.ranking-mini__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ranking-mini__wins {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking-mini__item.is-me { border-color: rgb(59 130 246 / 0.55); background: rgb(29 78 216 / 0.14); }
+
+/* ---- Responsive --------------------------------------------------------------------- */
+
+@media (max-width: 1023px) {
+  .lobby__grid { grid-template-columns: minmax(0, 1fr); }
+  .mode-tile { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .mode-tile__body { align-items: stretch; width: 100%; }
+}
+
+@media (max-width: 639px) {
+  .lobby { gap: var(--space-5); padding-top: var(--space-6); padding-bottom: var(--space-6); }
+  .lobby__modes { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .mode-tile {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: stretch;
+    align-items: start;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    text-align: left;
+  }
+  .mini-board { --cell: 6px; grid-row: span 2; gap: 2px; padding: 6px; }
+  .mode-tile--duel .mini-board { --cell: 8px; }
+  .mode-tile__facts { grid-column: 1 / -1; }
+  .mode-tile__body { display: contents; }
+  .mode-tile__title,
+  .mode-tile__pitch { grid-column: 2; }
+  .mode-tile__facts,
+  .mode-tile .btn { grid-column: 1 / -1; }
+}
+
+@media (max-width: 479px) {
+  .room { gap: var(--space-3); padding-left: var(--space-3); }
+  .room__occupancy { display: none; }
+}
+
+@media (max-width: 359px) {
+  .room { grid-template-columns: minmax(0, 1fr) auto; }
+  .room .btn { grid-column: 1 / -1; }
+}

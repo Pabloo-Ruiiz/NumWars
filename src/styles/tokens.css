@@ -57,6 +57,11 @@
   --duration-fast: 120ms;
   --duration-base: 180ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Profundidad: brillo fino arriba y sombra suave desplazada hacia abajo */
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 12px 32px -20px rgb(0 0 0 / 0.75);
+  --shadow-lift: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 20px 40px -18px rgb(0 0 0 / 0.85);
 }
 
 @media (max-width: 639px) {

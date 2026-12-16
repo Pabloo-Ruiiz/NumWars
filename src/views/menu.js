@@ -19,13 +19,13 @@ export function renderMenu(header, { path, user, onSignOut }) {
   ).join('')
 
   const account = user
-    ? `<span class="menu__user">${escapeHtml(user.username)}</span>
+    ? `<span class="menu__user" title="${escapeHtml(user.username)}">${escapeHtml(user.username)}</span>
        <button type="button" class="btn btn--secondary btn--small" data-sign-out>Salir</button>`
     : `<a class="btn btn--secondary btn--small" href="/login">Iniciar sesión</a>`
 
   header.innerHTML = `
     <nav class="menu" aria-label="Principal">
-      <a class="brand menu__brand" href="/">NUMWARS</a>
+      <a class="brand menu__brand" href="/"><img class="brand__logo" src="/favicon.svg" alt="" width="32" height="32" />NUMWARS</a>
       <ul class="menu__links">${links}</ul>
       <div class="menu__account">${account}</div>
     </nav>`

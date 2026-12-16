@@ -65,6 +65,10 @@ code {
   outline-offset: 2px;
 }
 
+/* El router lleva el foco al título de cada página para los lectores de pantalla; no es
+   un control, así que no se le dibuja el contorno. */
+h1[tabindex='-1']:focus { outline: none; }
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -21,7 +21,7 @@ function authPage(outlet, { title, fields, submit, footer }) {
   outlet.innerHTML = `
     <section class="auth">
       <form class="card auth__card" novalidate>
-        <p class="brand auth__brand" aria-hidden="true">NUMWARS</p>
+        <p class="brand auth__brand" aria-hidden="true"><img class="brand__logo" src="/favicon.svg" alt="" width="48" height="48" />NUMWARS</p>
         <h1 class="auth__title">${title}</h1>
         <p class="auth__alert" role="alert" data-form-error hidden></p>
         <fieldset class="auth__fields">

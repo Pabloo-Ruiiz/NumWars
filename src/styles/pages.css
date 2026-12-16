@@ -1,4 +1,4 @@
-/* Páginas de acceso, lobby, ranking y 404 (secciones 8 y 10). */
+/* Páginas de acceso, ranking y 404 (secciones 8 y 10). El lobby está en lobby.css. */
 
 /* Login y registro: tarjeta centrada sobre un patrón sutil de la matriz */
 .auth {
@@ -18,50 +18,17 @@
   gap: var(--space-4);
 }
 
-.auth__brand { text-align: center; }
+.auth__brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.auth__brand .brand__logo { width: 48px; height: 48px; }
 .auth__title { text-align: center; }
 .auth__footer { text-align: center; font-size: var(--text-sm); }
 
-/* Lobby */
-.lobby__create {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-.lobby__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-5);
-  align-items: start;
-}
-
-.lobby__grid > .card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.card__header .card__title { margin: 0; }
-
-.empty {
-  padding: var(--space-5);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-control);
-  text-align: center;
-  font-size: var(--text-sm);
-}
-
-@media (max-width: 1023px) {
-  .lobby__grid { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* Pestañas */
 .tabs {
@@ -120,6 +87,8 @@
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table__empty { text-align: center !important; padding: var(--space-6) !important; }
+.table__empty--error { color: var(--color-error); }
+.table__empty .btn { margin-top: var(--space-3); }
 
 /* 404 */
 .not-found { align-items: center; }
@@ -165,82 +134,8 @@
   color: var(--color-success);
 }
 
-/* Salas del lobby */
-.lobby__mine {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-bottom: var(--space-5);
-}
 
-.rooms {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.room {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  font-size: var(--text-sm);
-}
-
-.room__host {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.room__mode { color: var(--color-text-muted); }
-.room__occupancy { font-variant-numeric: tabular-nums; }
-
-@media (max-width: 479px) {
-  .room { grid-template-columns: minmax(0, 1fr) auto; }
-  .room .btn { grid-column: 1 / -1; min-height: 44px; }
-}
-
-.empty--error,
-.table__empty--error {
-  border-color: var(--color-error);
-  color: var(--color-error);
-}
-
-.empty .btn,
-.table__empty .btn { margin-top: var(--space-3); }
-
-/* Ranking resumido del lobby */
-.ranking-mini {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-sm);
-}
-
-.ranking-mini__item {
-  display: grid;
-  grid-template-columns: 2.5ch minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-}
-
-.ranking-mini__pos { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-.ranking-mini__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ranking-mini__wins { font-weight: 700; font-variant-numeric: tabular-nums; }
-
-.is-me { background: var(--color-bg); }
+.table .is-me { background: var(--color-bg); }
 .table th[scope='row'] { font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--color-text); font-size: var(--text-sm); }
 
 /* Cabeceras de la tabla del ranking: completas o abreviadas (V, D, E, PJ) en móvil. */
