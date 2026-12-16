@@ -1,0 +1,95 @@
+/* Estilo mínimo de la página de entrenamiento. */
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #f4f4f6;
+  color: #1d1d24;
+}
+
+.training {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.training h1 {
+  font-size: 1.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.training__help {
+  font-size: 0.9rem;
+  margin: 0 0 1rem;
+}
+
+.blue { color: #1f5fd1; }
+
+.training__status {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.score small {
+  display: block;
+  font-size: 0.75rem;
+  color: #666;
+}
+
+.score--blue strong { color: #1f5fd1; }
+.score--orange { text-align: right; }
+.score--orange strong { color: #d9730d; }
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cell {
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: #1d1d24;
+}
+
+.cell--neutral { background: #dcdce2; }
+.cell--blue { background: #1f5fd1; color: #fff; }
+.cell--orange { background: #d9730d; color: #fff; }
+
+.cell.is-selected {
+  border-color: #1d1d24;
+  outline: 3px solid #ffd23f;
+}
+
+.cell.is-target {
+  border: 2px dashed #1d1d24;
+  box-shadow: inset 0 0 0 3px #ffd23f;
+}
+
+.cell:disabled { cursor: default; opacity: 0.85; }
+
+.training__message {
+  min-height: 1.4em;
+  margin: 0.75rem 0;
+  font-size: 0.95rem;
+}
+
+.training__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.training__seed {
+  font-size: 0.8rem;
+  color: #666;
+}

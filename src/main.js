@@ -1,1 +1,4 @@
-document.querySelector('#app').innerHTML = '<h1>NumWars</h1>'
+import { mountTraining } from './views/training.js'
+
+// De momento no hay router: se muestra directamente la página de entrenamiento.
+mountTraining(document.querySelector('#app'))
