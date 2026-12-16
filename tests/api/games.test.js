@@ -559,3 +559,178 @@ describe('valores por defecto', () => {
     await expect(appGames.leaveGame('g1')).rejects.toMatchObject({ code: GAME_ERROR.NOT_AUTHENTICATED })
   })
 })
+
+describe('applyMove (solo REST, con control de versión)', () => {
+  const before = (owner, energy, version, lastTick = 0) => ({ owner, energy, lastTick, version })
+  // Ataque de (0,0) a (0,1): el origen se queda con 1 y el destino pasa a azul.
+  const move = [
+    { row: 0, col: 0, before: before('blue', 10, 3, 2), after: { owner: 'blue', energy: 1, lastTick: 4, version: 3 } },
+    { row: 0, col: 1, before: before('neutral', 4, 0), after: { owner: 'blue', energy: 5, lastTick: 4, version: 0 } },
+  ]
+  const saved = (row, col, cell) => ({ row_index: row, col_index: col, owner: cell.owner, energy: cell.energy, last_tick: cell.lastTick, version: cell.version })
+  const conflictResponse = () => respond([])
+  const patches = () => fetchMock.mock.calls.map((_, i) => call(i))
+
+  it('éxito: un PATCH por casilla con filtro de versión y return=representation', async () => {
+    respond([saved(0, 0, { ...move[0].after, version: 4 })])
+    respond([saved(0, 1, { ...move[1].after, version: 1 })], { headers: { Date: SERVER_DATE } })
+    const result = await client.applyMove('g1', move)
+
+    const [first, second] = patches()
+    expect(first.method).toBe('PATCH')
+    expect(first.path).toBe('/rest/v1/cells')
+    expect(first.headers.Prefer).toBe('return=representation')
+    expect(Object.fromEntries(first.params)).toEqual({
+      select: 'row_index,col_index,owner,energy,last_tick,version',
+      game_id: 'eq.g1',
+      row_index: 'eq.0',
+      col_index: 'eq.0',
+      version: 'eq.3',
+    })
+    expect(first.body).toEqual({ owner: 'blue', energy: 1, last_tick: 4, version: 4 })
+    expect(second.params.get('col_index')).toBe('eq.1')
+    expect(second.params.get('version')).toBe('eq.0')
+    expect(second.body).toEqual({ owner: 'blue', energy: 5, last_tick: 4, version: 1 })
+
+    expect(result).toEqual({
+      cells: [
+        { row: 0, col: 0, cell: { owner: 'blue', energy: 1, lastTick: 4, version: 4 } },
+        { row: 0, col: 1, cell: { owner: 'blue', energy: 5, lastTick: 4, version: 1 } },
+      ],
+      serverTime: SERVER_MS,
+    })
+    expect(move[0]).not.toHaveProperty('saved') // no modifica lo que recibe
+  })
+
+  it('conflicto en la primera casilla: no se aplica nada', async () => {
+    conflictResponse()
+    const error = await client.applyMove('g1', move).catch((e) => e)
+    expect(error).toMatchObject({ status: 409, code: GAME_ERROR.MOVE_CONFLICT, details: { row: 0, col: 0 }, reverted: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('fallo a medias por conflicto: deshace la primera con before y version + 2', async () => {
+    respond([saved(0, 0, { ...move[0].after, version: 4 })])
+    conflictResponse()
+    respond([saved(0, 0, { ...move[0].before, version: 5 })])
+    const error = await client.applyMove('g1', move).catch((e) => e)
+
+    expect(error).toMatchObject({ code: GAME_ERROR.MOVE_CONFLICT, details: { row: 0, col: 1 }, reverted: true })
+    const revert = call(2)
+    expect(revert.method).toBe('PATCH')
+    expect(revert.params.get('row_index')).toBe('eq.0')
+    expect(revert.params.get('col_index')).toBe('eq.0')
+    expect(revert.params.get('version')).toBe('eq.4')
+    expect(revert.body).toEqual({ owner: 'blue', energy: 10, last_tick: 2, version: 5 })
+  })
+
+  it('fallo a medias por error de red: deshace la primera y propaga el error original', async () => {
+    respond([saved(0, 0, { ...move[0].after, version: 4 })])
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    respond([saved(0, 0, { ...move[0].before, version: 5 })])
+    const error = await client.applyMove('g1', move).catch((e) => e)
+    expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR', reverted: true })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('error en la primera casilla (por ejemplo, partida terminada o sin permiso): nada que deshacer', async () => {
+    respond({ code: '42501', message: 'permission denied for table cells' }, { status: 403 })
+    const error = await client.applyMove('g1', move).catch((e) => e)
+    expect(error).toMatchObject({ status: 403, code: '42501', reverted: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('si al deshacer otro jugador ya ha cambiado la casilla: MOVE_PARTIAL', async () => {
+    respond([saved(0, 0, { ...move[0].after, version: 4 })])
+    conflictResponse()
+    respond([]) // la versión ya no es 4
+    const error = await client.applyMove('g1', move).catch((e) => e)
+    expect(error).toMatchObject({
+      status: 409,
+      code: GAME_ERROR.MOVE_PARTIAL,
+      reverted: false,
+      details: { applied: [{ row: 0, col: 0 }] },
+    })
+    expect(error.cause).toMatchObject({ code: GAME_ERROR.MOVE_CONFLICT })
+  })
+
+  it('si la reversión falla por red: MOVE_PARTIAL', async () => {
+    respond([saved(0, 0, { ...move[0].after, version: 4 })])
+    respond({ message: 'boom' }, { status: 500 })
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const error = await client.applyMove('g1', move).catch((e) => e)
+    expect(error).toMatchObject({ code: GAME_ERROR.MOVE_PARTIAL, reverted: false })
+    expect(error.cause).toMatchObject({ status: 500 })
+  })
+
+  it('con más casillas deshace las aplicadas en orden inverso', async () => {
+    const three = [...move, { row: 0, col: 2, before: before('neutral', 2, 7), after: { owner: 'blue', energy: 1, lastTick: 4, version: 7 } }]
+    respond([saved(0, 0, { ...move[0].after, version: 4 })])
+    respond([saved(0, 1, { ...move[1].after, version: 1 })])
+    conflictResponse()
+    respond([saved(0, 1, { ...move[1].before, version: 2 })])
+    respond([saved(0, 0, { ...move[0].before, version: 5 })])
+    const error = await client.applyMove('g1', three).catch((e) => e)
+    expect(error.reverted).toBe(true)
+    expect([call(3), call(4)].map((c) => [c.params.get('col_index'), c.params.get('version'), c.body.version])).toEqual([
+      ['eq.1', 'eq.1', 2],
+      ['eq.0', 'eq.4', 5],
+    ])
+  })
+
+  it('rechaza una lista vacía sin llamar al servidor', async () => {
+    await expect(client.applyMove('g1', [])).rejects.toThrow(TypeError)
+    await expect(client.applyMove('g1')).rejects.toThrow(/al menos una casilla/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('finishGame y saveResults', () => {
+  const results = [
+    { userId: ME, position: 1, score: 46 },
+    { userId: RIVAL, position: 2, score: 44 },
+  ]
+
+  it('cierra con status=eq.playing y escribe el resultado de cada jugador', async () => {
+    respond([gameRow({ status: 'finished', starts_at: iso(NOW), ends_at: iso(NOW + 90_000) })])
+    respond(undefined, { status: 204 })
+    respond(undefined, { status: 204 })
+    const result = await client.finishGame('g1', results)
+
+    const close = call(0)
+    expect(close.method).toBe('PATCH')
+    expect(close.path).toBe('/rest/v1/games')
+    expect(close.params.get('id')).toBe('eq.g1')
+    expect(close.params.get('status')).toBe('eq.playing')
+    expect(close.body).toEqual({ status: 'finished' })
+
+    const first = call(1)
+    expect(first.path).toBe('/rest/v1/game_players')
+    expect(first.params.get('game_id')).toBe('eq.g1')
+    expect(first.params.get('user_id')).toBe(`eq.${ME}`)
+    expect(first.params.get('final_position')).toBe('is.null')
+    expect(first.body).toEqual({ final_position: 1, final_score: 46 })
+    expect(first.headers.Prefer).toBe('return=minimal')
+    expect(call(2).body).toEqual({ final_position: 2, final_score: 44 })
+    expect(result).toMatchObject({ closed: true, game: { status: 'finished' } })
+  })
+
+  it('si otro jugador ya la ha cerrado, no escribe nada', async () => {
+    respond([])
+    expect(await client.finishGame('g1', results)).toEqual({ closed: false, game: null })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('propaga los errores al escribir el resultado', async () => {
+    respond([gameRow({ status: 'finished' })])
+    respond({ code: '42501', message: 'new row violates row-level security policy' }, { status: 403 })
+    await expect(client.finishGame('g1', results)).rejects.toMatchObject({ status: 403 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('saveResults sirve para completar un resultado a medias', async () => {
+    respond(undefined, { status: 204 })
+    await client.saveResults('g1', [results[1]])
+    expect(call(0).params.get('user_id')).toBe(`eq.${RIVAL}`)
+  })
+})

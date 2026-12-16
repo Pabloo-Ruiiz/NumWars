@@ -4,7 +4,7 @@
 import { createBoard, getModeConfig, MODE, OWNER } from '../game/board.js'
 import { auth } from './auth.js'
 import { ApiError } from './http.js'
-import { eq, gte, PG_ERROR, rest as defaultRest, TABLE } from './rest.js'
+import { eq, gte, isNull, PG_ERROR, rest as defaultRest, TABLE } from './rest.js'
 
 /** Las salas en espera de más de 10 minutos se consideran abandonadas (sección 8). */
 export const WAITING_MAX_AGE_MS = 10 * 60_000
@@ -30,6 +30,8 @@ export const GAME_ERROR = Object.freeze({
   GAME_NOT_FOUND: 'GAME_NOT_FOUND',
   GAME_FULL: 'GAME_FULL',
   NOT_IN_GAME: 'NOT_IN_GAME',
+  MOVE_CONFLICT: 'MOVE_CONFLICT',
+  MOVE_PARTIAL: 'MOVE_PARTIAL',
 })
 
 const ERROR_MESSAGE = {
@@ -37,13 +39,17 @@ const ERROR_MESSAGE = {
   [GAME_ERROR.GAME_NOT_FOUND]: 'La sala ya no existe o ya ha empezado.',
   [GAME_ERROR.GAME_FULL]: 'La sala está llena o ya ha empezado.',
   [GAME_ERROR.NOT_IN_GAME]: 'No puedes salir: no estás en la sala o la partida ya ha empezado.',
+  [GAME_ERROR.MOVE_CONFLICT]: 'Otro jugador ha cambiado la casilla antes que tú. Se recupera el estado oficial.',
+  [GAME_ERROR.MOVE_PARTIAL]:
+    'El movimiento se ha quedado a medias y no se ha podido deshacer. Se recupera el estado oficial.',
 }
 
-function gameError(code, status = 409) {
-  return new ApiError(ERROR_MESSAGE[code], { status, code })
+function gameError(code, status = 409, details = null, cause) {
+  return new ApiError(ERROR_MESSAGE[code], { status, code, details, cause })
 }
 
 const GAME_COLUMNS = 'id,mode,board_size,max_players,host_id,status,created_at,starts_at,ends_at'
+const CELL_COLUMNS = 'row_index,col_index,owner,energy,last_tick,version'
 const PLAYER_COLUMNS = 'game_id,user_id,seat,color,joined_at,eliminated_at,final_position,final_score'
 
 // ---------------------------------------------------------------------------
@@ -298,10 +304,121 @@ export function createGamesClient({
       if (!data.length) throw gameError(GAME_ERROR.NOT_IN_GAME)
     },
 
+    /**
+     * Aplica un movimiento solo con REST (opción B de la sección 11): un PATCH por casilla
+     * con el filtro version=eq.N, que solo se aplica si nadie la ha cambiado antes.
+     *
+     * changes: [{ row, col, before, after }]. `before` es el estado oficial (con su
+     * version) y `after`, el estado final calculado por playMove. Cada casilla pasa a
+     * version + 1. Devuelve { cells: [{ row, col, cell }], serverTime } con las filas
+     * guardadas.
+     *
+     * Si una casilla falla (conflicto de versión o error), deshace las ya aplicadas en
+     * orden inverso: les vuelve a escribir `before` con version + 2, para que la versión
+     * nunca retroceda (los clientes ignoran por Realtime las versiones antiguas). El error
+     * lanzado lleva `reverted`: true si todo ha quedado como estaba. Si no se ha podido
+     * deshacer, lanza MOVE_PARTIAL. En cualquier error, el cliente debe volver a leer las
+     * casillas (getCells).
+     */
+    async applyMove(gameId, changes) {
+      if (!Array.isArray(changes) || changes.length === 0) {
+        throw new TypeError('applyMove necesita al menos una casilla.')
+      }
+      const applied = []
+      let serverTime = null
+
+      async function patchCell({ row, col }, cell, expectedVersion) {
+        const response = await rest.update(
+          TABLE.CELLS,
+          { owner: cell.owner, energy: cell.energy, last_tick: cell.lastTick, version: expectedVersion + 1 },
+          {
+            filters: {
+              game_id: eq(gameId),
+              row_index: eq(row),
+              col_index: eq(col),
+              version: eq(expectedVersion),
+            },
+            columns: CELL_COLUMNS,
+          },
+        )
+        return { saved: response.data[0] ?? null, serverTime: response.serverTime }
+      }
+
+      // Deshace las casillas ya aplicadas y devuelve el error que hay que lanzar.
+      async function rollback(error) {
+        let reverted = true
+        for (const change of applied.slice().reverse()) {
+          try {
+            const { saved } = await patchCell(change, change.before, change.before.version + 1)
+            if (!saved) reverted = false // alguien la ha vuelto a cambiar entre medias
+          } catch {
+            reverted = false
+          }
+        }
+        if (!reverted) {
+          const partial = gameError(GAME_ERROR.MOVE_PARTIAL, 409, { applied: applied.map(({ row, col }) => ({ row, col })) }, error)
+          partial.reverted = false
+          return partial
+        }
+        error.reverted = true
+        return error
+      }
+
+      for (const change of changes) {
+        let result
+        try {
+          result = await patchCell(change, change.after, change.before.version)
+        } catch (error) {
+          throw await rollback(error)
+        }
+        if (!result.saved) {
+          throw await rollback(gameError(GAME_ERROR.MOVE_CONFLICT, 409, { row: change.row, col: change.col }))
+        }
+        applied.push({ ...change, saved: result.saved })
+        serverTime = result.serverTime
+      }
+      return { cells: applied.map((change) => toCellChange(change.saved)), serverTime }
+    },
+
+    /**
+     * Cierra la partida: PATCH a games con el filtro status=eq.playing, que solo coincide
+     * la primera vez. Quien lo consigue escribe el resultado de cada jugador.
+     * results: [{ userId, position, score }]. Devuelve { closed, game }: closed es false
+     * si otro jugador ya la había cerrado (entonces el resultado lo escribe él).
+     */
+    async finishGame(gameId, results) {
+      const { data } = await rest.update(
+        TABLE.GAMES,
+        { status: 'finished' },
+        { filters: { id: eq(gameId), status: eq('playing') }, columns: GAME_COLUMNS },
+      )
+      if (!data.length) return { closed: false, game: null }
+      await this.saveResults(gameId, results)
+      return { closed: true, game: toGame(data[0]) }
+    },
+
+    /**
+     * Escribe la posición y la puntuación finales de cada jugador. El filtro
+     * final_position=is.null hace que un resultado ya escrito no se cambie nunca. Sirve
+     * también para completar el resultado si quien cerró la partida se desconectó a medias.
+     */
+    async saveResults(gameId, results) {
+      for (const { userId, position, score } of results) {
+        await rest.update(
+          TABLE.GAME_PLAYERS,
+          { final_position: position, final_score: score },
+          {
+            filters: { game_id: eq(gameId), user_id: eq(userId), final_position: isNull() },
+            returning: false,
+          },
+        )
+      }
+    },
+
     /** Casillas de la partida en el formato de applyChanges: [{ row, col, cell }]. */
     async getCells(gameId) {
       const { data } = await rest.select(TABLE.CELLS, {
-        columns: 'row_index,col_index,owner,energy,last_tick,version',
+        columns: CELL_COLUMNS,
         filters: { game_id: eq(gameId) },
         order: ['row_index.asc', 'col_index.asc'],
       })
