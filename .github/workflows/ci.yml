@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+
+jobs:
+  coverage:
+    name: Tests y cobertura
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests y cobertura (falla si < 100%)
+        run: npm run coverage
