@@ -1,10 +1,12 @@
-// Página de entrenamiento local: el jugador azul contra un rival naranja que no se mueve.
+// Página de entrenamiento local: el jugador azul contra rivales que no se mueven.
+// Modo duel (1 rival, 7 × 7) o tots contra tots (3 rivales, 9 × 9).
 // Solo usa la lógica de src/game/; aquí no hay reglas del juego, solo DOM y estado de la vista.
 
 import {
-  BOARD_SIZE,
   MAX_ENERGY,
   OWNER,
+  MODE,
+  getModeConfig,
   createBoard,
   mulberry32,
   fromIndex,
@@ -16,10 +18,15 @@ import { isAdjacent, validateMove, playMove } from '../game/moves.js'
 import { calculateScore, determineWinner } from '../game/score.js'
 import '../styles/training.css'
 
-const GAME_MS = 90_000
 const PLAYER = OWNER.BLUE
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]]
-const OWNER_LABEL = { blue: 'azul', orange: 'naranja', neutral: 'neutral' }
+const LABEL = {
+  blue: 'Azul',
+  purple: 'Violeta',
+  orange: 'Naranja',
+  pink: 'Rosa',
+  neutral: 'Neutral',
+}
 
 /**
  * Monta la página de entrenamiento dentro de `root`.
@@ -32,17 +39,23 @@ export function mountTraining(root) {
       <p class="training__help">
         Eres el <strong class="blue">azul</strong>. Selecciona una casilla tuya y después una
         adyacente: si es tuya la refuerzas, si no la atacas. Esc cancela la selección.
+        Los rivales no se mueven.
       </p>
 
-      <section class="training__status" aria-live="polite">
-        <div class="score score--blue">Azul: <strong data-score="blue">0</strong>
-          <small data-detail="blue"></small></div>
-        <div class="timer">Tiempo: <strong data-timer>90.0</strong> s</div>
-        <div class="score score--orange">Naranja: <strong data-score="orange">0</strong>
-          <small data-detail="orange"></small></div>
+      <label class="training__mode">
+        Modo:
+        <select data-mode>
+          <option value="${MODE.DUEL}">Duel: 1 rival en 7 × 7 (90 s)</option>
+          <option value="${MODE.FFA}">Tots contra tots: 3 rivales en 9 × 9 (120 s)</option>
+        </select>
+      </label>
+
+      <section class="training__status">
+        <div class="timer">Tiempo: <strong data-timer>0.0</strong> s</div>
+        <ul class="scores" data-scores aria-live="polite"></ul>
       </section>
 
-      <div class="board" role="grid" aria-label="Tablero 7 por 7"></div>
+      <div class="board" role="grid"></div>
 
       <p class="training__message" data-message aria-live="assertive"></p>
 
@@ -58,32 +71,15 @@ export function mountTraining(root) {
   const timerEl = root.querySelector('[data-timer]')
   const messageEl = root.querySelector('[data-message]')
   const seedEl = root.querySelector('[data-seed]')
-  const scoreEls = {
-    blue: root.querySelector('[data-score="blue"]'),
-    orange: root.querySelector('[data-score="orange"]'),
-  }
-  const detailEls = {
-    blue: root.querySelector('[data-detail="blue"]'),
-    orange: root.querySelector('[data-detail="orange"]'),
-  }
+  const scoresEl = root.querySelector('[data-scores]')
+  const modeEl = root.querySelector('[data-mode]')
 
-  // Las 49 casillas se crean una vez; en cada render solo se actualizan.
-  const cellEls = []
-  for (let row = 0; row < BOARD_SIZE; row++) {
-    for (let col = 0; col < BOARD_SIZE; col++) {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'cell'
-      button.addEventListener('click', () => onCellClick(row, col))
-      boardEl.append(button)
-      cellEls.push(button)
-    }
-  }
-
+  let mode = MODE.DUEL
   let board
   let seed
   let startsAt
   let endsAt
+  let cellEls = []
   let selected = null // { row, col } del origen seleccionado
   let message = ''
   let result = { finished: false }
@@ -93,15 +89,33 @@ export function mountTraining(root) {
   const clock = () => ({ now: Date.now(), startsAt, endsAt })
   const tickNow = () => currentTick(Date.now(), startsAt, endsAt)
 
+  // Crea las casillas del tablero (7 × 7 o 9 × 9); en cada render solo se actualizan.
+  function buildBoard() {
+    boardEl.replaceChildren()
+    boardEl.style.setProperty('--size', board.size)
+    boardEl.setAttribute('aria-label', `Tablero ${board.size} por ${board.size}`)
+    cellEls = board.cells.map((_, index) => {
+      const { row, col } = fromIndex(board, index)
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'cell'
+      button.addEventListener('click', () => onCellClick(row, col))
+      boardEl.append(button)
+      return button
+    })
+  }
+
   function newGame() {
+    const config = getModeConfig(mode)
     seed = (Math.random() * 2 ** 32) >>> 0
-    board = createBoard(mulberry32(seed))
+    board = createBoard(mode, mulberry32(seed))
     startsAt = Date.now()
-    endsAt = startsAt + GAME_MS
+    endsAt = startsAt + config.durationMs
     selected = null
     message = ''
     result = { finished: false }
     seedEl.textContent = String(seed)
+    buildBoard()
     clearInterval(timerId)
     timerId = setInterval(onTimer, 100)
     render()
@@ -117,6 +131,8 @@ export function mountTraining(root) {
   }
 
   function checkEnd() {
+    // Los rivales no se mueven, así que el único que puede eliminar es el azul; el
+    // orden de eliminación no se guarda en el entrenamiento (cuentan como simultáneos).
     result = determineWinner(board, Date.now(), startsAt, endsAt)
     if (result.finished) {
       clearInterval(timerId)
@@ -180,7 +196,7 @@ export function mountTraining(root) {
     board.cells.forEach((cell, index) => {
       if (cell.owner === OWNER.NEUTRAL) return
       const current = materializeCell(cell, tick)
-      const { row, col } = fromIndex(index)
+      const { row, col } = fromIndex(board, index)
       changes.push({
         row,
         col,
@@ -200,6 +216,25 @@ export function mountTraining(root) {
     }
   }
 
+  function renderScores(tick) {
+    const scores = result.finished ? result.scores : calculateScore(board, tick)
+    const position = Object.fromEntries(
+      (result.ranking ?? []).map(({ player, position: p }) => [player, p]),
+    )
+    scoresEl.replaceChildren(
+      ...board.players.map((player) => {
+        const { territories, energy, points } = scores[player]
+        const li = document.createElement('li')
+        li.className = `score score--${player}`
+        if (territories === 0) li.classList.add('is-eliminated')
+        const place = position[player] ? `${position[player]}º · ` : ''
+        li.innerHTML = `${place}${LABEL[player]}: <strong>${points}</strong>
+          <small>${territories} terr. · ${energy} energía${territories === 0 ? ' · eliminado' : ''}</small>`
+        return li
+      }),
+    )
+  }
+
   function render() {
     const tick = tickNow()
     renderedTick = tick
@@ -207,7 +242,7 @@ export function mountTraining(root) {
     const isTarget = (row, col) => targets.some((t) => t.row === row && t.col === col)
 
     board.cells.forEach((cell, index) => {
-      const { row, col } = fromIndex(index)
+      const { row, col } = fromIndex(board, index)
       const energy = effectiveEnergy(cell, tick)
       const el = cellEls[index]
       el.textContent = String(energy)
@@ -215,22 +250,18 @@ export function mountTraining(root) {
       el.classList.toggle('is-selected', selected?.row === row && selected?.col === col)
       el.classList.toggle('is-target', isTarget(row, col))
       el.disabled = result.finished
-      el.setAttribute(
-        'aria-label',
-        `Fila ${row + 1}, columna ${col + 1}: ${OWNER_LABEL[cell.owner]}, ${energy}`,
-      )
+      el.setAttribute('aria-label', `Fila ${row + 1}, columna ${col + 1}: ${LABEL[cell.owner]}, ${energy}`)
     })
 
-    const scores = result.finished ? result.scores : calculateScore(board, tick)
-    for (const player of ['blue', 'orange']) {
-      scoreEls[player].textContent = String(scores[player].points)
-      detailEls[player].textContent =
-        `(${scores[player].territories} territorios, ${scores[player].energy} de energía)`
-    }
+    renderScores(tick)
     if (result.finished) timerEl.textContent = '0.0'
     messageEl.textContent = message
   }
 
+  modeEl.addEventListener('change', () => {
+    mode = modeEl.value
+    newGame()
+  })
   root.querySelector('[data-action="recharge"]').addEventListener('click', manualRecharge)
   root.querySelector('[data-action="restart"]').addEventListener('click', newGame)
   document.addEventListener('keydown', onKeyDown)
@@ -250,10 +281,10 @@ function describeMove(move) {
   return `Refuerzo: +${move.amount} de energía.`
 }
 
-function describeResult({ reason, winner }) {
-  if (reason === 'elimination') {
-    return winner === PLAYER ? '¡Has eliminado al rival! Has ganado.' : 'Te han eliminado.'
-  }
-  if (winner === null) return 'Fin del tiempo: empate.'
-  return winner === PLAYER ? 'Fin del tiempo: ¡has ganado!' : 'Fin del tiempo: gana el naranja.'
+function describeResult({ reason, winner, winners }) {
+  const prefix = reason === 'elimination' ? '¡Último superviviente!' : 'Fin del tiempo:'
+  if (winner === PLAYER) return `${prefix} has ganado.`
+  if (winner) return `${prefix} gana ${LABEL[winner].toLowerCase()}.`
+  const names = winners.map((player) => LABEL[player].toLowerCase()).join(' y ')
+  return `${prefix} empate en la 1ª posición entre ${names}.`
 }

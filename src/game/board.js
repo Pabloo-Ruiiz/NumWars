@@ -1,8 +1,9 @@
-// Tablero de NumWars: array plano de 49 casillas, índice = row * 7 + col.
+// Tablero de NumWars: array plano de size × size casillas, índice = row * size + col.
+// Dos modos: duel (7 × 7, 2 jugadores) y ffa, tots contra tots (9 × 9, 4 jugadores).
 // Todas las funciones son puras: nunca mutan el tablero que reciben.
+//
+// board = { mode, size, players, cells }
 
-export const BOARD_SIZE = 7
-export const CELL_COUNT = BOARD_SIZE * BOARD_SIZE
 export const INITIAL_ENERGY = 10
 export const MAX_ENERGY = 15
 export const MIN_DEFENSE = 1
@@ -11,43 +12,86 @@ export const MAX_DEFENSE = 5
 export const OWNER = Object.freeze({
   NEUTRAL: 'neutral',
   BLUE: 'blue',
+  PURPLE: 'purple',
   ORANGE: 'orange',
+  PINK: 'pink',
 })
 
-export const BLUE_START = Object.freeze({ row: 0, col: 0 })
-export const ORANGE_START = Object.freeze({ row: BOARD_SIZE - 1, col: BOARD_SIZE - 1 })
+export const MODE = Object.freeze({ DUEL: 'duel', FFA: 'ffa' })
+
+const freezeStarts = (starts) =>
+  Object.freeze(
+    Object.fromEntries(Object.entries(starts).map(([player, at]) => [player, Object.freeze(at)])),
+  )
+
+const MODE_CONFIG = Object.freeze({
+  [MODE.DUEL]: Object.freeze({
+    mode: MODE.DUEL,
+    size: 7,
+    players: Object.freeze([OWNER.BLUE, OWNER.ORANGE]),
+    starts: freezeStarts({
+      [OWNER.BLUE]: { row: 0, col: 0 },
+      [OWNER.ORANGE]: { row: 6, col: 6 },
+    }),
+    symmetry: 180,
+    durationMs: 90_000,
+  }),
+  [MODE.FFA]: Object.freeze({
+    mode: MODE.FFA,
+    size: 9,
+    // En sentido horario desde (0,0): azul y naranja siguen enfrentados en diagonal.
+    players: Object.freeze([OWNER.BLUE, OWNER.PURPLE, OWNER.ORANGE, OWNER.PINK]),
+    starts: freezeStarts({
+      [OWNER.BLUE]: { row: 0, col: 0 },
+      [OWNER.PURPLE]: { row: 0, col: 8 },
+      [OWNER.ORANGE]: { row: 8, col: 8 },
+      [OWNER.PINK]: { row: 8, col: 0 },
+    }),
+    symmetry: 90,
+    durationMs: 120_000,
+  }),
+})
+
+/**
+ * Configuración del modo: { mode, size, players, starts, symmetry, durationMs }.
+ * Lanza RangeError si el modo no existe.
+ */
+export function getModeConfig(mode) {
+  if (!Object.hasOwn(MODE_CONFIG, mode)) throw new RangeError(`Modo desconocido: ${mode}`)
+  return MODE_CONFIG[mode]
+}
 
 /** Devuelve true si (row, col) son enteros dentro del tablero. */
-export function isInside(row, col) {
+export function isInside(board, row, col) {
   return (
     Number.isInteger(row) &&
     Number.isInteger(col) &&
     row >= 0 &&
-    row < BOARD_SIZE &&
+    row < board.size &&
     col >= 0 &&
-    col < BOARD_SIZE
+    col < board.size
   )
 }
 
 /** (row, col) → índice del array. Lanza RangeError si está fuera del tablero. */
-export function toIndex(row, col) {
-  if (!isInside(row, col)) {
+export function toIndex(board, row, col) {
+  if (!isInside(board, row, col)) {
     throw new RangeError(`Coordenadas fuera del tablero: (${row}, ${col})`)
   }
-  return row * BOARD_SIZE + col
+  return row * board.size + col
 }
 
 /** Índice del array → { row, col }. Lanza RangeError si no es un índice válido. */
-export function fromIndex(index) {
-  if (!Number.isInteger(index) || index < 0 || index >= CELL_COUNT) {
+export function fromIndex(board, index) {
+  if (!Number.isInteger(index) || index < 0 || index >= board.cells.length) {
     throw new RangeError(`Índice fuera del tablero: ${index}`)
   }
-  return { row: Math.floor(index / BOARD_SIZE), col: index % BOARD_SIZE }
+  return { row: Math.floor(index / board.size), col: index % board.size }
 }
 
 /** Devuelve la casilla de (row, col). */
 export function getCell(board, row, col) {
-  return board.cells[toIndex(row, col)]
+  return board.cells[toIndex(board, row, col)]
 }
 
 /**
@@ -55,7 +99,7 @@ export function getCell(board, row, col) {
  * El resto de casillas se reutilizan (copia superficial del array).
  */
 export function setCell(board, row, col, changes) {
-  const index = toIndex(row, col)
+  const index = toIndex(board, row, col)
   const cells = board.cells.slice()
   cells[index] = { ...cells[index], ...changes }
   return { ...board, cells }
@@ -68,7 +112,7 @@ export function setCell(board, row, col, changes) {
 export function applyChanges(board, changes) {
   const cells = board.cells.slice()
   for (const { row, col, cell } of changes) {
-    cells[toIndex(row, col)] = cell
+    cells[toIndex(board, row, col)] = cell
   }
   return { ...board, cells }
 }
@@ -93,25 +137,40 @@ function randomDefense(rng) {
   return MIN_DEFENSE + Math.floor(rng() * (MAX_DEFENSE - MIN_DEFENSE + 1))
 }
 
-/**
- * Crea el tablero inicial con defensas neutrales simétricas por rotación de 180°:
- * (row, col) y (6 - row, 6 - col) tienen la misma defensa. Como esa casilla está en
- * el índice 48 - i, basta con sortear la primera mitad (índices 1..24: 23 parejas y
- * el centro) y copiarla. `rng` es una función que devuelve números en [0, 1).
- */
-export function createBoard(rng) {
-  const last = CELL_COUNT - 1
-  const center = Math.floor(last / 2)
-  const cells = new Array(CELL_COUNT)
+// Casillas del grupo de simetría de (row, col): todas las posiciones a las que llega
+// girando el tablero 180° (2 casillas) o 90° (4 casillas). El centro es un grupo de 1.
+function symmetryGroup(size, symmetry, row, col) {
+  const last = size - 1
+  const rotate =
+    symmetry === 90 ? ({ r, c }) => ({ r: c, c: last - r }) : ({ r, c }) => ({ r: last - r, c: last - c })
+  const group = [{ r: row, c: col }]
+  for (let next = rotate(group[0]); next.r !== row || next.c !== col; next = rotate(next)) {
+    group.push(next)
+  }
+  return group
+}
 
-  for (let i = 1; i <= center; i++) {
-    const defense = randomDefense(rng)
-    cells[i] = createCell(OWNER.NEUTRAL, defense)
-    cells[last - i] = createCell(OWNER.NEUTRAL, defense)
+/**
+ * Crea el tablero inicial del modo con los jugadores en sus esquinas (10 de energía) y
+ * defensas neutrales simétricas: rotación de 180° en duel y de 90° en ffa. Se sortea
+ * una defensa por grupo de simetría y se copia al resto del grupo; el grupo que
+ * contiene las esquinas de salida es el de los jugadores. `rng` devuelve números en [0, 1).
+ */
+export function createBoard(mode, rng) {
+  const { size, players, starts, symmetry } = getModeConfig(mode)
+  const cells = new Array(size * size)
+
+  for (const player of players) {
+    const { row, col } = starts[player]
+    cells[row * size + col] = createCell(player, INITIAL_ENERGY)
   }
 
-  cells[toIndex(BLUE_START.row, BLUE_START.col)] = createCell(OWNER.BLUE, INITIAL_ENERGY)
-  cells[toIndex(ORANGE_START.row, ORANGE_START.col)] = createCell(OWNER.ORANGE, INITIAL_ENERGY)
+  for (let index = 0; index < cells.length; index++) {
+    if (cells[index]) continue // ya asignada: jugador o parte de un grupo sorteado
+    const group = symmetryGroup(size, symmetry, Math.floor(index / size), index % size)
+    const defense = randomDefense(rng)
+    for (const { r, c } of group) cells[r * size + c] = createCell(OWNER.NEUTRAL, defense)
+  }
 
-  return { cells }
+  return { mode, size, players: [...players], cells }
 }

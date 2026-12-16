@@ -1,14 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
-  BOARD_SIZE,
-  CELL_COUNT,
   INITIAL_ENERGY,
   MAX_ENERGY,
   MIN_DEFENSE,
   MAX_DEFENSE,
   OWNER,
-  BLUE_START,
-  ORANGE_START,
+  MODE,
+  getModeConfig,
   isInside,
   toIndex,
   fromIndex,
@@ -19,74 +17,148 @@ import {
   createBoard,
 } from '../../src/game/board.js'
 
+const duel = createBoard(MODE.DUEL, mulberry32(2024))
+const ffa = createBoard(MODE.FFA, mulberry32(2024))
+
 describe('constantes', () => {
   it('tienen los valores del diseño', () => {
-    expect(BOARD_SIZE).toBe(7)
-    expect(CELL_COUNT).toBe(49)
     expect(INITIAL_ENERGY).toBe(10)
     expect(MAX_ENERGY).toBe(15)
     expect(MIN_DEFENSE).toBe(1)
     expect(MAX_DEFENSE).toBe(5)
-    expect(OWNER).toEqual({ NEUTRAL: 'neutral', BLUE: 'blue', ORANGE: 'orange' })
-    expect(BLUE_START).toEqual({ row: 0, col: 0 })
-    expect(ORANGE_START).toEqual({ row: 6, col: 6 })
+    expect(OWNER).toEqual({
+      NEUTRAL: 'neutral',
+      BLUE: 'blue',
+      PURPLE: 'purple',
+      ORANGE: 'orange',
+      PINK: 'pink',
+    })
+    expect(MODE).toEqual({ DUEL: 'duel', FFA: 'ffa' })
+  })
+})
+
+describe('getModeConfig', () => {
+  it('duel: 7 × 7, azul y naranja en (0,0) y (6,6), 180°, 90 s', () => {
+    expect(getModeConfig('duel')).toEqual({
+      mode: 'duel',
+      size: 7,
+      players: ['blue', 'orange'],
+      starts: { blue: { row: 0, col: 0 }, orange: { row: 6, col: 6 } },
+      symmetry: 180,
+      durationMs: 90_000,
+    })
+  })
+
+  it('ffa: 9 × 9, cuatro jugadores en las esquinas en sentido horario, 90°, 120 s', () => {
+    expect(getModeConfig('ffa')).toEqual({
+      mode: 'ffa',
+      size: 9,
+      players: ['blue', 'purple', 'orange', 'pink'],
+      starts: {
+        blue: { row: 0, col: 0 },
+        purple: { row: 0, col: 8 },
+        orange: { row: 8, col: 8 },
+        pink: { row: 8, col: 0 },
+      },
+      symmetry: 90,
+      durationMs: 120_000,
+    })
+  })
+
+  it('la configuración no se puede modificar', () => {
+    const config = getModeConfig('duel')
+    expect(Object.isFrozen(config)).toBe(true)
+    expect(Object.isFrozen(config.players)).toBe(true)
+    expect(Object.isFrozen(config.starts.blue)).toBe(true)
+  })
+
+  it('lanza RangeError con un modo desconocido', () => {
+    expect(() => getModeConfig('battle-royale')).toThrow(RangeError)
+    expect(() => getModeConfig(undefined)).toThrow(RangeError)
   })
 })
 
 describe('isInside', () => {
-  it('acepta las coordenadas del tablero', () => {
-    expect(isInside(0, 0)).toBe(true)
-    expect(isInside(6, 6)).toBe(true)
-    expect(isInside(3, 5)).toBe(true)
+  it('duel: acepta 0..6 y rechaza el resto', () => {
+    expect(isInside(duel, 0, 0)).toBe(true)
+    expect(isInside(duel, 6, 6)).toBe(true)
+    expect(isInside(duel, 3, 5)).toBe(true)
+    expect(isInside(duel, -1, 0)).toBe(false)
+    expect(isInside(duel, 0, -1)).toBe(false)
+    expect(isInside(duel, 7, 0)).toBe(false)
+    expect(isInside(duel, 0, 7)).toBe(false)
   })
 
-  it('rechaza coordenadas fuera de límites o no enteras', () => {
-    expect(isInside(-1, 0)).toBe(false)
-    expect(isInside(0, -1)).toBe(false)
-    expect(isInside(7, 0)).toBe(false)
-    expect(isInside(0, 7)).toBe(false)
-    expect(isInside(1.5, 0)).toBe(false)
-    expect(isInside(0, '1')).toBe(false)
+  it('ffa: acepta 0..8 y rechaza los bordes exteriores del 9 × 9', () => {
+    expect(isInside(ffa, 8, 8)).toBe(true)
+    expect(isInside(ffa, 7, 0)).toBe(true)
+    expect(isInside(ffa, 9, 0)).toBe(false)
+    expect(isInside(ffa, 0, 9)).toBe(false)
+    expect(isInside(ffa, -1, 8)).toBe(false)
+  })
+
+  it('rechaza coordenadas no enteras', () => {
+    expect(isInside(duel, 1.5, 0)).toBe(false)
+    expect(isInside(duel, 0, '1')).toBe(false)
   })
 })
 
 describe('toIndex y fromIndex', () => {
-  it('calcula el índice como row * 7 + col', () => {
-    expect(toIndex(0, 0)).toBe(0)
-    expect(toIndex(0, 6)).toBe(6)
-    expect(toIndex(1, 0)).toBe(7)
-    expect(toIndex(3, 3)).toBe(24)
-    expect(toIndex(6, 6)).toBe(48)
+  it('duel: el índice es row * 7 + col', () => {
+    expect(toIndex(duel, 0, 0)).toBe(0)
+    expect(toIndex(duel, 0, 6)).toBe(6)
+    expect(toIndex(duel, 1, 0)).toBe(7)
+    expect(toIndex(duel, 3, 3)).toBe(24)
+    expect(toIndex(duel, 6, 6)).toBe(48)
+    expect(fromIndex(duel, 10)).toEqual({ row: 1, col: 3 })
   })
 
-  it('fromIndex es la inversa de toIndex en todas las casillas', () => {
-    for (let index = 0; index < CELL_COUNT; index++) {
-      const { row, col } = fromIndex(index)
-      expect(toIndex(row, col)).toBe(index)
+  it('ffa: el índice es row * 9 + col', () => {
+    expect(toIndex(ffa, 1, 0)).toBe(9)
+    expect(toIndex(ffa, 4, 4)).toBe(40)
+    expect(toIndex(ffa, 8, 8)).toBe(80)
+    expect(fromIndex(ffa, 10)).toEqual({ row: 1, col: 1 })
+  })
+
+  it('fromIndex es la inversa de toIndex en todas las casillas de los dos modos', () => {
+    for (const board of [duel, ffa]) {
+      for (let index = 0; index < board.cells.length; index++) {
+        const { row, col } = fromIndex(board, index)
+        expect(toIndex(board, row, col)).toBe(index)
+      }
     }
-    expect(fromIndex(10)).toEqual({ row: 1, col: 3 })
   })
 
   it('lanzan RangeError fuera del tablero', () => {
-    expect(() => toIndex(7, 0)).toThrow(RangeError)
-    expect(() => toIndex(0, -1)).toThrow(RangeError)
-    expect(() => fromIndex(-1)).toThrow(RangeError)
-    expect(() => fromIndex(49)).toThrow(RangeError)
-    expect(() => fromIndex(2.5)).toThrow(RangeError)
+    expect(() => toIndex(duel, 7, 0)).toThrow(RangeError)
+    expect(() => toIndex(duel, 0, -1)).toThrow(RangeError)
+    expect(() => toIndex(ffa, 9, 0)).toThrow(RangeError)
+    expect(() => fromIndex(duel, -1)).toThrow(RangeError)
+    expect(() => fromIndex(duel, 49)).toThrow(RangeError)
+    expect(() => fromIndex(ffa, 81)).toThrow(RangeError)
+    expect(() => fromIndex(duel, 2.5)).toThrow(RangeError)
   })
 })
 
 describe('getCell y setCell', () => {
-  const board = createBoard(mulberry32(1))
+  const board = createBoard(MODE.DUEL, mulberry32(1))
 
   it('getCell devuelve la casilla de (row, col)', () => {
     expect(getCell(board, 0, 0)).toBe(board.cells[0])
     expect(getCell(board, 2, 3)).toBe(board.cells[17])
+    expect(getCell(ffa, 2, 3)).toBe(ffa.cells[21])
   })
 
   it('setCell devuelve un tablero nuevo con la casilla modificada', () => {
     const next = setCell(board, 2, 3, { owner: OWNER.BLUE, energy: 7 })
     expect(getCell(next, 2, 3)).toEqual({ ...board.cells[17], owner: 'blue', energy: 7 })
+  })
+
+  it('setCell conserva el modo, el tamaño y los jugadores', () => {
+    const next = setCell(ffa, 8, 8, { energy: 3 })
+    expect(next.mode).toBe('ffa')
+    expect(next.size).toBe(9)
+    expect(next.players).toEqual(ffa.players)
   })
 
   it('setCell no muta el tablero ni la casilla originales', () => {
@@ -111,7 +183,7 @@ describe('getCell y setCell', () => {
 })
 
 describe('applyChanges', () => {
-  const board = createBoard(mulberry32(1))
+  const board = createBoard(MODE.DUEL, mulberry32(1))
   const changes = [
     { row: 0, col: 0, cell: { owner: 'blue', energy: 1, lastTick: 0, version: 0 } },
     { row: 0, col: 1, cell: { owner: 'blue', energy: 6, lastTick: 0, version: 0 } },
@@ -165,62 +237,129 @@ describe('mulberry32', () => {
   })
 })
 
-describe('createBoard', () => {
-  const board = createBoard(mulberry32(2024))
+// Comprobaciones comunes a los dos modos.
+function expectNeutralDefenses(board, expectedCount) {
+  const neutral = board.cells.filter((cell) => cell.owner === OWNER.NEUTRAL)
+  expect(neutral).toHaveLength(expectedCount)
+  for (const cell of neutral) {
+    expect(Number.isInteger(cell.energy)).toBe(true)
+    expect(cell.energy).toBeGreaterThanOrEqual(1)
+    expect(cell.energy).toBeLessThanOrEqual(5)
+    expect(cell.lastTick).toBe(0)
+    expect(cell.version).toBe(0)
+  }
+}
+
+describe('createBoard: duel', () => {
+  it('guarda el modo, el tamaño y los jugadores', () => {
+    expect(duel.mode).toBe('duel')
+    expect(duel.size).toBe(7)
+    expect(duel.players).toEqual(['blue', 'orange'])
+  })
 
   it('tiene 7 × 7 = 49 casillas', () => {
-    expect(board.cells).toHaveLength(49)
+    expect(duel.cells).toHaveLength(49)
   })
 
   it('el azul empieza en (0,0) y el naranja en (6,6) con 10 de energía', () => {
-    expect(getCell(board, 0, 0)).toEqual({ owner: 'blue', energy: 10, lastTick: 0, version: 0 })
-    expect(getCell(board, 6, 6)).toEqual({ owner: 'orange', energy: 10, lastTick: 0, version: 0 })
+    expect(getCell(duel, 0, 0)).toEqual({ owner: 'blue', energy: 10, lastTick: 0, version: 0 })
+    expect(getCell(duel, 6, 6)).toEqual({ owner: 'orange', energy: 10, lastTick: 0, version: 0 })
   })
 
   it('las otras 47 casillas son neutrales con defensa entre 1 y 5', () => {
-    const neutral = board.cells.filter((cell) => cell.owner === OWNER.NEUTRAL)
-    expect(neutral).toHaveLength(47)
-    for (const cell of neutral) {
-      expect(Number.isInteger(cell.energy)).toBe(true)
-      expect(cell.energy).toBeGreaterThanOrEqual(1)
-      expect(cell.energy).toBeLessThanOrEqual(5)
-      expect(cell.lastTick).toBe(0)
-      expect(cell.version).toBe(0)
-    }
+    expectNeutralDefenses(duel, 47)
   })
 
   it('es simétrico por rotación de 180°: (f, c) = (6 - f, 6 - c)', () => {
     for (let row = 0; row < 7; row++) {
       for (let col = 0; col < 7; col++) {
-        const cell = getCell(board, row, col)
-        const mirror = getCell(board, 6 - row, 6 - col)
-        expect(cell.energy).toBe(mirror.energy)
+        expect(getCell(duel, row, col).energy).toBe(getCell(duel, 6 - row, 6 - col).energy)
       }
     }
   })
 
   it('cada casilla es un objeto distinto (la simétrica no se comparte)', () => {
-    expect(new Set(board.cells).size).toBe(49)
+    expect(new Set(duel.cells).size).toBe(49)
   })
 
   it('solo sortea 24 defensas: 23 parejas neutrales y el centro', () => {
     const rng = vi.fn(mulberry32(5))
-    createBoard(rng)
+    createBoard(MODE.DUEL, rng)
     expect(rng).toHaveBeenCalledTimes(24)
   })
 
   it('la misma semilla da el mismo tablero', () => {
-    expect(createBoard(mulberry32(99))).toEqual(createBoard(mulberry32(99)))
+    expect(createBoard(MODE.DUEL, mulberry32(99))).toEqual(createBoard(MODE.DUEL, mulberry32(99)))
   })
 
   it('semillas distintas dan tableros distintos', () => {
-    expect(createBoard(mulberry32(1))).not.toEqual(createBoard(mulberry32(2)))
+    expect(createBoard(MODE.DUEL, mulberry32(1))).not.toEqual(createBoard(MODE.DUEL, mulberry32(2)))
   })
 
   it('usa todo el rango de defensas con los valores extremos del generador', () => {
-    const low = createBoard(() => 0)
-    const high = createBoard(() => 0.999999)
-    expect(getCell(low, 3, 3).energy).toBe(1)
-    expect(getCell(high, 3, 3).energy).toBe(5)
+    expect(getCell(createBoard(MODE.DUEL, () => 0), 3, 3).energy).toBe(1)
+    expect(getCell(createBoard(MODE.DUEL, () => 0.999999), 3, 3).energy).toBe(5)
+  })
+
+  it('con la misma semilla genera el mismo tablero que la versión de 2 jugadores', () => {
+    // Fila 0 del tablero de la semilla 2024 antes de generalizar a dos modos.
+    expect(duel.cells.slice(0, 7).map((cell) => cell.energy)).toEqual([10, 5, 4, 4, 4, 3, 4])
+  })
+})
+
+describe('createBoard: ffa (tots contra tots)', () => {
+  it('guarda el modo, el tamaño y los jugadores', () => {
+    expect(ffa.mode).toBe('ffa')
+    expect(ffa.size).toBe(9)
+    expect(ffa.players).toEqual(['blue', 'purple', 'orange', 'pink'])
+  })
+
+  it('tiene 9 × 9 = 81 casillas', () => {
+    expect(ffa.cells).toHaveLength(81)
+  })
+
+  it('cada jugador empieza en su esquina con 10 de energía', () => {
+    const start = (owner) => ({ owner, energy: 10, lastTick: 0, version: 0 })
+    expect(getCell(ffa, 0, 0)).toEqual(start('blue'))
+    expect(getCell(ffa, 0, 8)).toEqual(start('purple'))
+    expect(getCell(ffa, 8, 8)).toEqual(start('orange'))
+    expect(getCell(ffa, 8, 0)).toEqual(start('pink'))
+  })
+
+  it('las otras 77 casillas son neutrales con defensa entre 1 y 5', () => {
+    expectNeutralDefenses(ffa, 77)
+  })
+
+  it('es simétrico por rotación de 90°: (f, c) = (c, 8 - f) = (8 - f, 8 - c) = (8 - c, f)', () => {
+    for (let row = 0; row < 9; row++) {
+      for (let col = 0; col < 9; col++) {
+        const energy = getCell(ffa, row, col).energy
+        expect(getCell(ffa, col, 8 - row).energy).toBe(energy)
+        expect(getCell(ffa, 8 - row, 8 - col).energy).toBe(energy)
+        expect(getCell(ffa, 8 - col, row).energy).toBe(energy)
+      }
+    }
+  })
+
+  it('cada casilla es un objeto distinto', () => {
+    expect(new Set(ffa.cells).size).toBe(81)
+  })
+
+  it('solo sortea 20 defensas: 19 grupos de 4 neutrales y el centro', () => {
+    const rng = vi.fn(mulberry32(5))
+    createBoard(MODE.FFA, rng)
+    expect(rng).toHaveBeenCalledTimes(20)
+  })
+
+  it('la misma semilla da el mismo tablero', () => {
+    expect(createBoard(MODE.FFA, mulberry32(99))).toEqual(createBoard(MODE.FFA, mulberry32(99)))
+  })
+
+  it('semillas distintas dan tableros distintos', () => {
+    expect(createBoard(MODE.FFA, mulberry32(1))).not.toEqual(createBoard(MODE.FFA, mulberry32(2)))
+  })
+
+  it('lanza RangeError con un modo desconocido', () => {
+    expect(() => createBoard('solo', mulberry32(1))).toThrow(RangeError)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createBoard, getCell, setCell, applyChanges, OWNER } from '../../src/game/board.js'
+import { createBoard, getCell, setCell, applyChanges, OWNER, MODE } from '../../src/game/board.js'
 import {
   MOVE_ERROR,
   isAdjacent,
@@ -21,7 +21,7 @@ const t = (tick) => ({ now: START + tick * TICK_MS, startsAt: START, endsAt: END
 // esquinas (para que nadie esté eliminado), más las casillas indicadas.
 // cells: [[row, col, owner, energy], ...]
 function boardWith(cells) {
-  const board = createBoard(() => 0)
+  const board = createBoard(MODE.DUEL, () => 0)
   return cells.reduce(
     (current, [row, col, owner, energy]) => setCell(current, row, col, { owner, energy }),
     setCell(setCell(board, 0, 0, { energy: 1 }), 6, 6, { energy: 1 }),
@@ -100,10 +100,17 @@ describe('validateMove: movimiento', () => {
     expect(validateMove(board, ORANGE, at(3, 3), at(2, 3), t(0)).code).toBe(MOVE_ERROR.NOT_OWNER)
   })
 
-  it('rechaza un jugador que no es azul ni naranja', () => {
+  it('rechaza un jugador que no es de la partida', () => {
     const result = validateMove(board, NEUTRAL, at(2, 3), at(1, 3), t(0))
     expect(result).toMatchObject({ ok: false, code: MOVE_ERROR.INVALID_PLAYER })
     expect(result.reason).toMatch(/Jugador/)
+    // En duel solo juegan azul y naranja.
+    expect(validateMove(board, OWNER.PURPLE, at(2, 3), at(1, 3), t(0)).code).toBe(
+      MOVE_ERROR.INVALID_PLAYER,
+    )
+    expect(validateMove(board, OWNER.PINK, at(2, 3), at(1, 3), t(0)).code).toBe(
+      MOVE_ERROR.INVALID_PLAYER,
+    )
   })
 
   it('no modifica el tablero', () => {
@@ -429,5 +436,84 @@ describe('partida terminada', () => {
     const own = setCell(board, 3, 4, { owner: BLUE, energy: 4 })
     expect(() => attackCell(board, at(3, 3), at(3, 4), clock(END))).toThrow(/terminado/)
     expect(() => transferEnergy(own, at(3, 3), at(3, 4), clock(END))).toThrow(/terminado/)
+  })
+})
+
+describe('modo tots contra tots (9 × 9)', () => {
+  const { PURPLE, PINK } = OWNER
+  const END_FFA = START + 120_000
+  const tf = (tick) => ({ now: START + tick * TICK_MS, startsAt: START, endsAt: END_FFA })
+
+  // Tablero 9 × 9 todo neutral (defensa 1), con los 4 jugadores en sus esquinas con 1.
+  function ffaWith(cells) {
+    const board = createBoard(MODE.FFA, () => 0)
+    return cells.reduce(
+      (current, [row, col, owner, energy]) => setCell(current, row, col, { owner, energy }),
+      [[0, 0], [0, 8], [8, 8], [8, 0]].reduce(
+        (current, [row, col]) => setCell(current, row, col, { energy: 1 }),
+        board,
+      ),
+    )
+  }
+
+  it('acepta movimientos en los bordes del 9 × 9', () => {
+    const board = ffaWith([[8, 7, PINK, 10], [7, 8, ORANGE, 10]])
+    expect(validateMove(board, PINK, at(8, 7), at(8, 6), tf(0)).ok).toBe(true)
+    expect(validateMove(board, ORANGE, at(7, 8), at(6, 8), tf(0)).ok).toBe(true)
+  })
+
+  it('rechaza coordenadas fuera de los bordes del 9 × 9', () => {
+    const board = ffaWith([[8, 4, BLUE, 10], [4, 8, BLUE, 10]])
+    expect(validateMove(board, BLUE, at(8, 4), at(9, 4), tf(0)).code).toBe(MOVE_ERROR.OUT_OF_BOUNDS)
+    expect(validateMove(board, BLUE, at(4, 8), at(4, 9), tf(0)).code).toBe(MOVE_ERROR.OUT_OF_BOUNDS)
+  })
+
+  it('violeta y rosa son jugadores válidos', () => {
+    const board = ffaWith([[0, 7, PURPLE, 10], [8, 1, PINK, 10]])
+    expect(validateMove(board, PURPLE, at(0, 7), at(0, 6), tf(0)).ok).toBe(true)
+    expect(validateMove(board, PINK, at(8, 1), at(8, 2), tf(0)).ok).toBe(true)
+  })
+
+  it('el azul puede atacar a cualquiera de los tres rivales', () => {
+    for (const rival of [PURPLE, ORANGE, PINK]) {
+      const board = ffaWith([[4, 4, BLUE, 10], [4, 5, rival, 3]])
+      const move = playMove(board, BLUE, at(4, 4), at(4, 5), tf(0))
+      expect(move).toMatchObject({ ok: true, type: 'conquest' })
+      expect(after(board, move, 4, 5)).toEqual({ owner: BLUE, energy: 6 })
+    }
+  })
+
+  it('un jugador no puede mover desde la casilla de otro rival', () => {
+    const board = ffaWith([[4, 4, PURPLE, 10]])
+    expect(validateMove(board, PINK, at(4, 4), at(4, 5), tf(0)).code).toBe(MOVE_ERROR.NOT_OWNER)
+  })
+
+  it('el refuerzo funciona igual que en duel', () => {
+    const board = ffaWith([[4, 4, PURPLE, 8], [4, 5, PURPLE, 4]])
+    const move = playMove(board, PURPLE, at(4, 4), at(4, 5), tf(0))
+    expect(move).toMatchObject({ ok: true, type: 'transfer', amount: 7 })
+  })
+
+  it('un jugador eliminado no puede mover, pero la partida continúa para los demás', () => {
+    // El rosa ya no tiene territorios; quedan tres jugadores.
+    const board = setCell(ffaWith([[4, 4, BLUE, 10]]), 8, 0, { owner: NEUTRAL })
+    expect(validateMove(board, PINK, at(8, 0), at(7, 0), tf(0)).code).toBe(MOVE_ERROR.NOT_OWNER)
+    expect(validateMove(board, BLUE, at(4, 4), at(4, 5), tf(0)).ok).toBe(true)
+  })
+
+  it('la partida dura 120 s: se puede mover a los 100 s y no a los 120 s', () => {
+    const board = ffaWith([[4, 4, BLUE, 10]])
+    const at100 = { now: START + 100_000, startsAt: START, endsAt: END_FFA }
+    const at120 = { now: END_FFA, startsAt: START, endsAt: END_FFA }
+    expect(validateMove(board, BLUE, at(4, 4), at(4, 5), at100).ok).toBe(true)
+    expect(validateMove(board, BLUE, at(4, 4), at(4, 5), at120).code).toBe(MOVE_ERROR.GAME_OVER)
+  })
+
+  it('cuando solo queda un jugador con territorios nadie puede mover', () => {
+    let board = ffaWith([[4, 4, BLUE, 10]])
+    for (const [row, col] of [[0, 8], [8, 8], [8, 0]]) {
+      board = setCell(board, row, col, { owner: NEUTRAL })
+    }
+    expect(validateMove(board, BLUE, at(4, 4), at(4, 5), tf(0)).code).toBe(MOVE_ERROR.GAME_OVER)
   })
 })

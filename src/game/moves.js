@@ -8,7 +8,7 @@
 // Si no, se materializa la energía regenerada de las dos casillas en el tick actual
 // antes de validar y resolver, y las casillas cambiadas guardan lastTick = tick.
 
-import { MAX_ENERGY, OWNER, isInside, getCell } from './board.js'
+import { MAX_ENERGY, isInside, getCell } from './board.js'
 import { currentTick, materializeCell } from './energy.js'
 import { determineWinner } from './score.js'
 
@@ -58,8 +58,8 @@ function check(board, player, from, to, clock) {
   if (determineWinner(board, now, startsAt, endsAt).finished) return fail(MOVE_ERROR.GAME_OVER)
   const tick = currentTick(now, startsAt, endsAt)
 
-  if (player !== OWNER.BLUE && player !== OWNER.ORANGE) return fail(MOVE_ERROR.INVALID_PLAYER)
-  if (!isInside(from.row, from.col) || !isInside(to.row, to.col)) {
+  if (!board.players.includes(player)) return fail(MOVE_ERROR.INVALID_PLAYER)
+  if (!isInside(board, from.row, from.col) || !isInside(board, to.row, to.col)) {
     return fail(MOVE_ERROR.OUT_OF_BOUNDS)
   }
   if (!isAdjacent(from, to)) return fail(MOVE_ERROR.NOT_ADJACENT)
