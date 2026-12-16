@@ -10,6 +10,7 @@ import {
   boardToRows,
   toRankingEntry,
   withPositions,
+  eliminationOrder,
   SEAT_COLOR,
   GAME_ERROR,
   START_DELAY_MS,
@@ -732,5 +733,69 @@ describe('finishGame y saveResults', () => {
     respond(undefined, { status: 204 })
     await client.saveResults('g1', [results[1]])
     expect(call(0).params.get('user_id')).toBe(`eq.${RIVAL}`)
+  })
+})
+
+describe('tots contra tots: eliminaciones y cierre', () => {
+  it('eliminationOrder ordena los eliminados del primero al último', () => {
+    const players = [
+      { color: 'blue', eliminatedAt: null },
+      { color: 'purple', eliminatedAt: NOW + 30_000 },
+      { color: 'orange', eliminatedAt: NOW + 10_000 },
+      { color: 'pink', eliminatedAt: NOW + 20_000 },
+    ]
+    expect(eliminationOrder(players)).toEqual(['orange', 'pink', 'purple'])
+    expect(eliminationOrder([{ color: 'blue', eliminatedAt: null }])).toEqual([])
+  })
+
+  it('markEliminated guarda eliminated_at con el filtro eliminated_at=is.null', async () => {
+    respond([{ user_id: RIVAL, eliminated_at: iso(NOW) }])
+    const result = await client.markEliminated('g1', RIVAL, NOW)
+    const { method, path, params, body, headers } = call(0)
+    expect(method).toBe('PATCH')
+    expect(path).toBe('/rest/v1/game_players')
+    expect(params.get('game_id')).toBe('eq.g1')
+    expect(params.get('user_id')).toBe(`eq.${RIVAL}`)
+    expect(params.get('eliminated_at')).toBe('is.null')
+    expect(body).toEqual({ eliminated_at: iso(NOW) })
+    expect(headers.Prefer).toBe('return=representation')
+    expect(result).toEqual({ marked: true })
+  })
+
+  it('eliminación única: si otro cliente ya la guardó, no cambia nada', async () => {
+    respond([])
+    expect(await client.markEliminated('g1', RIVAL, NOW + 500)).toEqual({ marked: false })
+  })
+
+  it('markEliminated propaga los errores (por ejemplo, partida ya cerrada)', async () => {
+    respond({ code: '42501', message: 'new row violates row-level security policy' }, { status: 403 })
+    await expect(client.markEliminated('g1', RIVAL, NOW)).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('cierre con 4 jugadores: escribe las cuatro posiciones, también las compartidas', async () => {
+    const results = [
+      { userId: 'a', position: 1, score: 52 },
+      { userId: 'b', position: 1, score: 52 },
+      { userId: 'c', position: 3, score: 31 },
+      { userId: 'd', position: 4, score: 0 },
+    ]
+    respond([gameRow({ mode: 'ffa', board_size: 9, max_players: 4, status: 'finished' })])
+    for (let i = 0; i < 4; i++) respond(undefined, { status: 204 })
+    const result = await client.finishGame('g1', results)
+    expect(result.closed).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect([1, 2, 3, 4].map((i) => [call(i).params.get('user_id'), call(i).body])).toEqual([
+      ['eq.a', { final_position: 1, final_score: 52 }],
+      ['eq.b', { final_position: 1, final_score: 52 }],
+      ['eq.c', { final_position: 3, final_score: 31 }],
+      ['eq.d', { final_position: 4, final_score: 0 }],
+    ])
+  })
+
+  it('cierre único con 4 jugadores: el segundo cliente no escribe resultados', async () => {
+    respond([])
+    const result = await client.finishGame('g1', [{ userId: 'a', position: 1, score: 10 }])
+    expect(result).toEqual({ closed: false, game: null })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

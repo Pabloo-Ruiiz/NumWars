@@ -7,12 +7,12 @@
 
 import { auth } from '../api/auth.js'
 import { measureClockOffset } from '../api/clock.js'
-import { games, GAME_ERROR } from '../api/games.js'
+import { eliminationOrder, games, GAME_ERROR } from '../api/games.js'
 import { realtime } from '../api/realtime.js'
 import { applyChanges, createBoard, fromIndex, getCell } from '../game/board.js'
 import { currentTick, effectiveEnergy } from '../game/energy.js'
 import { isAdjacent, playMove, validateMove } from '../game/moves.js'
-import { calculateScore, determineWinner, TERRITORY_POINTS } from '../game/score.js'
+import { calculateScore, determineWinner, rankPlayers, TERRITORY_POINTS } from '../game/score.js'
 import {
   applyOptimistic,
   applyRemoteChange,
@@ -144,10 +144,42 @@ export function mountGame(outlet, { params, navigate }) {
   let resyncing = null
   let resyncAgain = false
   let everSubscribed = false
+  // Tots contra tots: colores eliminados en el orden en que se han detectado aquí. El
+  // orden oficial es el de eliminated_at en game_players (lo guarda el primer cliente).
+  let localEliminations = []
 
   const now = () => serverNow(offset)
   const clock = () => ({ now: now(), startsAt: game.startsAt, endsAt: game.endsAt })
   const tickNow = () => currentTick(now(), game.startsAt, game.endsAt)
+  const territoriesOf = (board, color) => board.cells.filter((cell) => cell.owner === color).length
+  const amEliminated = () => territoriesOf(sync.official, myColor) === 0
+
+  // Orden de eliminación: el guardado en el servidor y, detrás, los detectados aquí que
+  // todavía no se han guardado.
+  function currentEliminationOrder() {
+    const saved = eliminationOrder(players)
+    return [...saved, ...localEliminations.filter((color) => !saved.includes(color))]
+  }
+
+  // Tots contra tots: cada jugador que se queda sin territorios queda eliminado. Cada
+  // cliente que lo ve envía el PATCH; el filtro eliminated_at=is.null guarda solo el primero.
+  function checkEliminations() {
+    if (sync.official.players.length <= 2) return // en duel, la eliminación acaba la partida
+    for (const color of sync.official.players) {
+      if (localEliminations.includes(color) || territoriesOf(sync.official, color) > 0) continue
+      localEliminations.push(color)
+      if (color === myColor) {
+        selected = null
+        setMessage('Te has quedado sin territorios: estás eliminado. Puedes seguir mirando la partida.', 'error')
+      }
+      const player = byColor[color]
+      if (player && player.eliminatedAt === null) {
+        games.markEliminated(gameId, player.userId, now()).catch(() => {
+          // Sin red: lo guardará otro cliente o se usará el orden local al cerrar.
+        })
+      }
+    }
+  }
 
   function setMessage(text, kind = 'info') {
     messageEl.textContent = text
@@ -323,7 +355,7 @@ export function mountGame(outlet, { params, navigate }) {
   }
 
   function canPlay() {
-    return phase === 'playing' && now() >= game.startsAt
+    return phase === 'playing' && now() >= game.startsAt && !amEliminated()
   }
 
   function validTargets(board) {
@@ -413,7 +445,8 @@ export function mountGame(outlet, { params, navigate }) {
 
     updateTimer()
     if (phase === 'playing') {
-      const result = determineWinner(sync.official, now(), game.startsAt, game.endsAt)
+      checkEliminations()
+      const result = determineWinner(sync.official, now(), game.startsAt, game.endsAt, currentEliminationOrder())
       if (result.finished) return finish()
     }
     if (tickNow() !== renderedTick) render()
@@ -441,8 +474,16 @@ export function mountGame(outlet, { params, navigate }) {
     } catch {
       // Sin red: se usa el último tablero conocido.
     }
+    try {
+      // Orden de eliminación oficial (eliminated_at) para la clasificación.
+      players = await games.getPlayers(gameId)
+      if (!alive) return
+    } catch {
+      // Sin red: se usa el orden detectado aquí.
+    }
+    checkEliminations()
     // currentTick ya limita el tiempo a endsAt.
-    const result = determineWinner(sync.official, now(), game.startsAt, game.endsAt)
+    const result = determineWinner(sync.official, now(), game.startsAt, game.endsAt, currentEliminationOrder())
     if (!result.finished) {
       // Al recargar, la eliminación no era tal (había un movimiento en camino).
       phase = 'playing'
@@ -504,7 +545,7 @@ export function mountGame(outlet, { params, navigate }) {
     if (players.every((player) => player.finalPosition !== null)) {
       return showResult(null, rowsFromServer(players))
     }
-    const result = determineWinner(sync.official, game.endsAt, game.startsAt, game.endsAt)
+    const result = determineWinner(sync.official, game.endsAt, game.startsAt, game.endsAt, eliminationOrder(players))
     try {
       await games.saveResults(gameId, toResults(result.ranking))
     } catch {
@@ -641,6 +682,22 @@ export function mountGame(outlet, { params, navigate }) {
       ['Energía', me.energy],
       ['Territorios', me.territories],
     ])
+    if (board.players.length > 2) {
+      // Clasificación en directo: supervivientes por puntos y eliminados tachados al final.
+      $('#game-side-title').textContent = 'Clasificación'
+      sideEl.innerHTML = `<ol class="ranking">${rankPlayers(scores, currentEliminationOrder())
+        .map(
+          ({ player, position, points, eliminated }) => `
+            <li class="ranking__row ranking__row--${player}${eliminated ? ' is-eliminated' : ''}">
+              <span class="ranking__pos tabular">${position}.</span>
+              <span class="ranking__name">${LABEL[player]} · ${escapeHtml(byColor[player]?.username ?? '—')}${player === myColor ? ' (tú)' : ''}</span>
+              <span class="ranking__points tabular">${eliminated ? 'Eliminado' : points}</span>
+            </li>`,
+        )
+        .join('')}</ol>`
+      if (game) updateTimer()
+      return
+    }
     const rivals = board.players.filter((color) => color !== myColor)
     sideEl.innerHTML = rivals
       .map((color) => {

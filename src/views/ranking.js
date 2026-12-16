@@ -6,7 +6,7 @@ import { escapeHtml } from './dom.js'
 import { mountTabs } from './tabs.js'
 import '../styles/pages.css'
 
-const MODE_LABEL = { duel: 'Duel 1 vs 1', ffa: 'Tots contra tots' }
+const MODE_LABEL = { duel: 'Duelo 1 vs 1', ffa: 'Tots contra tots' }
 const RANKING_LIMIT = 100
 
 function messageRow(text, { error = false } = {}) {

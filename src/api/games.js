@@ -135,6 +135,17 @@ export function withPositions(entries) {
   })
 }
 
+/**
+ * Orden de eliminación para rankPlayers: colores de los jugadores eliminados, del
+ * primero al último según eliminated_at.
+ */
+export function eliminationOrder(players) {
+  return players
+    .filter((player) => player.eliminatedAt !== null)
+    .sort((a, b) => a.eliminatedAt - b.eliminatedAt)
+    .map((player) => player.color)
+}
+
 /** Asientos libres de una sala, en orden. */
 export function freeSeats(mode, players) {
   const taken = new Set(players.map((player) => player.seat))
@@ -378,6 +389,23 @@ export function createGamesClient({
         serverTime = result.serverTime
       }
       return { cells: applied.map((change) => toCellChange(change.saved)), serverTime }
+    },
+
+    /**
+     * Guarda el instante en que un jugador se queda sin territorios (tots contra tots).
+     * El filtro eliminated_at=is.null hace que solo se guarde una vez aunque varios
+     * clientes lo detecten a la vez. Devuelve { marked }: false si ya estaba guardado.
+     */
+    async markEliminated(gameId, userId, at) {
+      const { data } = await rest.update(
+        TABLE.GAME_PLAYERS,
+        { eliminated_at: new Date(at).toISOString() },
+        {
+          filters: { game_id: eq(gameId), user_id: eq(userId), eliminated_at: isNull() },
+          columns: 'user_id,eliminated_at',
+        },
+      )
+      return { marked: data.length > 0 }
     },
 
     /**

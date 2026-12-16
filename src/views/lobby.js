@@ -2,6 +2,7 @@
 
 import { auth } from '../api/auth.js'
 import { games } from '../api/games.js'
+import { realtime } from '../api/realtime.js'
 import { escapeHtml } from './dom.js'
 import { mountTabs } from './tabs.js'
 import '../styles/pages.css'
@@ -11,8 +12,10 @@ import '../styles/pages.css'
 const POLL_MS = 10_000
 const POLL_WAITING_MS = 3_000
 const RANKING_SUMMARY = 5
+// Varios eventos seguidos (entrar y empezar la partida) se agrupan en una sola recarga.
+const REALTIME_DEBOUNCE_MS = 400
 
-const MODE_SHORT = { duel: 'Duel 1 vs 1', ffa: 'Tots contra tots' }
+const MODE_SHORT = { duel: 'Duelo 1 vs 1', ffa: 'Tots contra tots' }
 
 function statusBlock(kind, text, { retry = false } = {}) {
   return `
@@ -32,7 +35,8 @@ export function mountLobby(outlet, { navigate }) {
           <p class="muted">Hola, ${escapeHtml(user.username)}. Crea una sala o únete a una que espere rivales.</p>
         </div>
         <div class="lobby__create">
-          <button type="button" class="btn btn--primary" data-create="duel">+ Duel 1 vs 1</button>
+          <button type="button" class="btn btn--primary" data-create="duel">+ Duelo 1 vs 1</button>
+          <button type="button" class="btn btn--primary" data-create="ffa">+ Tots contra tots</button>
         </div>
       </header>
 
@@ -57,7 +61,7 @@ export function mountLobby(outlet, { navigate }) {
             <h2 class="card__title" id="ranking-title">Ranking</h2>
             <div class="tabs" role="tablist" aria-label="Modo del ranking">
               <button type="button" role="tab" class="tabs__tab" aria-selected="true"
-                aria-controls="lobby-ranking" data-tab="duel">1v1</button>
+                aria-controls="lobby-ranking" data-tab="duel">1vs1</button>
               <button type="button" role="tab" class="tabs__tab" aria-selected="false"
                 aria-controls="lobby-ranking" data-tab="ffa">4J</button>
             </div>
@@ -221,7 +225,7 @@ export function mountLobby(outlet, { navigate }) {
     }
   }
 
-  outlet.querySelector('[data-create]').addEventListener('click', async (event) => {
+  async function createRoom(event) {
     const button = event.currentTarget
     say('')
     try {
@@ -232,6 +236,21 @@ export function mountLobby(outlet, { navigate }) {
     } catch (error) {
       if (alive) say(`No se ha podido crear la sala. ${error.message}`)
     }
+  }
+  outlet.querySelectorAll('[data-create]').forEach((button) => button.addEventListener('click', createRoom))
+
+  // Ocupación en tiempo real: cada vez que alguien entra o sale de una sala llega un
+  // evento de game_players y se recargan las salas (la actualización periódica queda
+  // como respaldo si Realtime no está disponible).
+  let realtimeTimer = null
+  const lobbyChannel = realtime.channel('lobby', {
+    postgresChanges: [{ event: '*', schema: 'public', table: 'game_players' }],
+    onChange() {
+      clearTimeout(realtimeTimer)
+      realtimeTimer = setTimeout(() => {
+        if (alive && !busy) loadRooms({ quiet: true })
+      }, REALTIME_DEBOUNCE_MS)
+    },
   })
 
   roomsBox.addEventListener('click', async (event) => {
@@ -289,5 +308,7 @@ export function mountLobby(outlet, { navigate }) {
   return () => {
     alive = false
     clearTimeout(pollTimer)
+    clearTimeout(realtimeTimer)
+    lobbyChannel.unsubscribe()
   }
 }

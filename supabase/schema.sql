@@ -497,3 +497,8 @@ grant select on public.ranking to authenticated;
 -- =====================================================================================
 
 alter publication supabase_realtime add table public.cells;
+
+-- Ocupación de las salas en tiempo real en el lobby (1/4, 2/4...): cada vez que un
+-- jugador entra o sale de una sala llega un evento. game_players es legible para todos
+-- los usuarios con sesión (ver su política de SELECT), así que no se expone nada nuevo.
+alter publication supabase_realtime add table public.game_players;
