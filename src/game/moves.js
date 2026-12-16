@@ -3,14 +3,17 @@
 // casillas que cambian, como lista de { row, col, cell }, lista para aplicarla con
 // applyChanges() o enviarla al servidor.
 //
-// Todas reciben `tick`, el tick del instante del movimiento (currentTick). Antes de
-// validar y resolver, se materializa la energía regenerada de las dos casillas, y
-// las casillas cambiadas guardan lastTick = tick.
+// Todas reciben `clock = { now, startsAt, endsAt }` (ms) con el instante del movimiento.
+// Si la partida ha terminado (por tiempo o por eliminación) el movimiento se rechaza.
+// Si no, se materializa la energía regenerada de las dos casillas en el tick actual
+// antes de validar y resolver, y las casillas cambiadas guardan lastTick = tick.
 
 import { MAX_ENERGY, OWNER, isInside, getCell } from './board.js'
-import { materializeCell } from './energy.js'
+import { currentTick, materializeCell } from './energy.js'
+import { determineWinner } from './score.js'
 
 export const MOVE_ERROR = Object.freeze({
+  GAME_OVER: 'GAME_OVER',
   INVALID_PLAYER: 'INVALID_PLAYER',
   OUT_OF_BOUNDS: 'OUT_OF_BOUNDS',
   NOT_ADJACENT: 'NOT_ADJACENT',
@@ -21,6 +24,7 @@ export const MOVE_ERROR = Object.freeze({
 })
 
 const REASON = {
+  GAME_OVER: 'La partida ha terminado.',
   INVALID_PLAYER: 'Jugador no válido.',
   OUT_OF_BOUNDS: 'Esa casilla está fuera del tablero.',
   NOT_ADJACENT: 'Solo puedes moverte a una casilla adyacente (arriba, abajo, izquierda o derecha).',
@@ -39,9 +43,21 @@ export function isAdjacent(a, b) {
   return Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1
 }
 
-// Valida con las casillas ya materializadas en `tick`.
+// Lanza TypeError si el reloj no tiene now, startsAt y endsAt numéricos.
+function assertClock(clock) {
+  const valid =
+    clock != null && [clock.now, clock.startsAt, clock.endsAt].every(Number.isFinite)
+  if (!valid) throw new TypeError('El reloj debe ser { now, startsAt, endsAt } en ms.')
+}
+
+// Valida con las casillas ya materializadas en el tick actual.
 // Devuelve { ok: true, type, origin, target } o un error.
-function check(board, player, from, to, tick) {
+function check(board, player, from, to, clock) {
+  assertClock(clock)
+  const { now, startsAt, endsAt } = clock
+  if (determineWinner(board, now, startsAt, endsAt).finished) return fail(MOVE_ERROR.GAME_OVER)
+  const tick = currentTick(now, startsAt, endsAt)
+
   if (player !== OWNER.BLUE && player !== OWNER.ORANGE) return fail(MOVE_ERROR.INVALID_PLAYER)
   if (!isInside(from.row, from.col) || !isInside(to.row, to.col)) {
     return fail(MOVE_ERROR.OUT_OF_BOUNDS)
@@ -65,35 +81,35 @@ function check(board, player, from, to, tick) {
 }
 
 /**
- * Comprueba si `player` puede mover de `from` a `to` en el tick `tick`.
+ * Comprueba si `player` puede mover de `from` a `to` en el instante de `clock`.
  * Devuelve { ok: true, type: 'attack' | 'transfer' } o { ok: false, code, reason }.
- * Lanza RangeError si `tick` no es un entero ≥ 0.
+ * Lanza TypeError si `clock` no es { now, startsAt, endsAt }.
  */
-export function validateMove(board, player, from, to, tick) {
-  const result = check(board, player, from, to, tick)
+export function validateMove(board, player, from, to, clock) {
+  const result = check(board, player, from, to, clock)
   return result.ok ? { ok: true, type: result.type } : result
 }
 
 // Valida el movimiento como lo haría el dueño del origen, comprueba que es del tipo
 // esperado y devuelve las dos casillas materializadas.
-function assertMove(board, from, to, tick, expectedType, message) {
+function assertMove(board, from, to, clock, expectedType, message) {
   const { owner } = getCell(board, from.row, from.col)
-  const result = check(board, owner, from, to, tick)
+  const result = check(board, owner, from, to, clock)
   if (!result.ok) throw new Error(result.reason)
   if (result.type !== expectedType) throw new Error(message)
   return result
 }
 
 /**
- * Ataca la casilla `to` (neutral o rival) desde `from` en el tick `tick`.
+ * Ataca la casilla `to` (neutral o rival) desde `from` en el instante de `clock`.
  * El origen se queda con 1.
  * - Conquista (ataque > defensa): el destino pasa al atacante con ataque - defensa.
  * - Desgaste (ataque ≤ defensa): el destino queda con max(1, defensa - ataque).
  * Lanza un Error si el movimiento no es un ataque válido.
  */
-export function attackCell(board, from, to, tick) {
+export function attackCell(board, from, to, clock) {
   const { origin, target } = assertMove(
-    board, from, to, tick, 'attack', 'El destino es propio: no es un ataque.',
+    board, from, to, clock, 'attack', 'El destino es propio: no es un ataque.',
   )
   const attack = origin.energy - 1
   const conquest = attack > target.energy
@@ -112,13 +128,13 @@ export function attackCell(board, from, to, tick) {
 }
 
 /**
- * Refuerza la casilla propia `to` en el tick `tick` con la máxima energía que quepa,
+ * Refuerza la casilla propia `to` en el instante de `clock` con la máxima energía que quepa,
  * dejando al menos 1 en el origen: min(origen - 1, 15 - destino).
  * Lanza un Error si el movimiento no es un refuerzo válido.
  */
-export function transferEnergy(board, from, to, tick) {
+export function transferEnergy(board, from, to, clock) {
   const { origin, target } = assertMove(
-    board, from, to, tick, 'transfer', 'El destino no es propio: no es un refuerzo.',
+    board, from, to, clock, 'transfer', 'El destino no es propio: no es un refuerzo.',
   )
   const amount = Math.min(origin.energy - 1, MAX_ENERGY - target.energy)
 
@@ -133,15 +149,15 @@ export function transferEnergy(board, from, to, tick) {
 }
 
 /**
- * Valida y resuelve el movimiento de `player` en el tick `tick`: ataque o refuerzo
+ * Valida y resuelve el movimiento de `player` en el instante de `clock`: ataque o refuerzo
  * según el destino. Devuelve { ok: true, type, changes, ... } o el error de validateMove.
  */
-export function playMove(board, player, from, to, tick) {
-  const validation = validateMove(board, player, from, to, tick)
+export function playMove(board, player, from, to, clock) {
+  const validation = validateMove(board, player, from, to, clock)
   if (!validation.ok) return validation
   const result =
     validation.type === 'attack'
-      ? attackCell(board, from, to, tick)
-      : transferEnergy(board, from, to, tick)
+      ? attackCell(board, from, to, clock)
+      : transferEnergy(board, from, to, clock)
   return { ok: true, ...result }
 }

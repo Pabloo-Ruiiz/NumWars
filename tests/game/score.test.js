@@ -7,6 +7,7 @@ const { BLUE, ORANGE, NEUTRAL } = OWNER
 
 const START = 1_000_000
 const END = START + 90_000
+const t = (tick) => ({ now: START + tick * 3000, startsAt: START, endsAt: END })
 
 // Tablero todo neutral (defensa 1) con las casillas indicadas:
 // [[row, col, owner, energy, lastTick = 0], ...]
@@ -66,13 +67,13 @@ describe('calculateScore', () => {
     })
 
     it('antes de 3 s: el azul ataca a la derecha (defensa 2) → territorios 1 y 7, 18 puntos', () => {
-      const move = playMove(initial, BLUE, { row: 0, col: 0 }, { row: 0, col: 1 }, 0)
+      const move = playMove(initial, BLUE, { row: 0, col: 0 }, { row: 0, col: 1 }, t(0))
       const board = applyChanges(initial, move.changes)
       expect(calculateScore(board, 0).blue).toEqual({ territories: 2, energy: 8, points: 18 })
     })
 
     it('3 s: recarga global → territorios 2 y 8, 20 puntos', () => {
-      const move = playMove(initial, BLUE, { row: 0, col: 0 }, { row: 0, col: 1 }, 0)
+      const move = playMove(initial, BLUE, { row: 0, col: 0 }, { row: 0, col: 1 }, t(0))
       const board = applyChanges(initial, move.changes)
       expect(calculateScore(board, 1).blue).toEqual({ territories: 2, energy: 10, points: 20 })
       expect(calculateScore(board, 1).orange).toEqual({ territories: 1, energy: 11, points: 16 })
@@ -179,7 +180,7 @@ describe('determineWinner', () => {
     const board = boardWith([[6, 5, BLUE, 15], [6, 6, ORANGE, 3]])
     const now = START + 6000 // tick 2: naranja 3 + 2 = 5, azul a 15
     const tick = 2
-    const move = playMove(board, BLUE, { row: 6, col: 5 }, { row: 6, col: 6 }, tick)
+    const move = playMove(board, BLUE, { row: 6, col: 5 }, { row: 6, col: 6 }, t(tick))
     expect(move.type).toBe('conquest')
     const result = determineWinner(applyChanges(board, move.changes), now, START, END)
     expect(result).toMatchObject({ finished: true, reason: 'elimination', winner: BLUE })
