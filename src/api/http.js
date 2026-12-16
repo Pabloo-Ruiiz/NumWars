@@ -80,7 +80,10 @@ export async function request(
   { method = 'GET', query, body, headers = {}, token, signal, config = getConfig() } = {},
 ) {
   const url = new URL(config.url + path)
-  for (const [name, value] of Object.entries(query ?? {})) url.searchParams.set(name, value)
+  // Un array repite el parámetro (dos filtros sobre la misma columna en PostgREST).
+  for (const [name, value] of Object.entries(query ?? {})) {
+    for (const item of [value].flat()) url.searchParams.append(name, item)
+  }
 
   const finalHeaders = { Accept: 'application/json', apikey: config.key, ...headers }
   if (token) finalHeaders.Authorization = `Bearer ${token}`

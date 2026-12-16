@@ -40,6 +40,12 @@ describe('request: petición', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it('un array en la query repite el parámetro', async () => {
+    respond([])
+    await request('/rest/v1/games', { config, query: { created_at: ['gte.1', 'lt.2'] } })
+    expect(new URL(lastCall().url).searchParams.getAll('created_at')).toEqual(['gte.1', 'lt.2'])
+  })
+
   it('añade los parámetros de query codificados', async () => {
     respond([])
     await request('/rest/v1/games', {
