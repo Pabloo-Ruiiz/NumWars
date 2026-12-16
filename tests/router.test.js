@@ -9,6 +9,8 @@ const routes = [
   { path: '/ranking', view },
   { path: '/partida/:id', view, access: 'private' },
   { path: '/entrenamiento', view },
+  { path: '/registre', redirect: '/registro' },
+  { path: '/entrenament', redirect: '/entrenamiento' },
 ]
 const notFound = { path: '*', view }
 
@@ -59,6 +61,27 @@ describe('resolveNavigation', () => {
         route: routes[3],
       })
     }
+  })
+
+  it('un alias redirige a su ruta nueva conservando la query, con o sin sesión', () => {
+    for (const auth of [true, false]) {
+      expect(resolveNavigation(routes, notFound, '/entrenament', auth)).toEqual({
+        type: 'redirect',
+        to: '/entrenamiento',
+      })
+    }
+    expect(resolveNavigation(routes, notFound, '/registre/?redirect=%2Franking', false)).toEqual({
+      type: 'redirect',
+      to: '/registro?redirect=%2Franking',
+    })
+  })
+
+  it('después del alias se aplican las reglas de acceso del destino', () => {
+    const first = resolveNavigation(routes, notFound, '/registre?redirect=/ranking', true)
+    expect(resolveNavigation(routes, notFound, first.to, true)).toEqual({
+      type: 'redirect',
+      to: '/ranking',
+    })
   })
 
   it('pinta la 404 si la ruta no existe', () => {

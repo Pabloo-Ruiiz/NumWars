@@ -26,6 +26,9 @@ const routes = [
   { path: '/ranking', title: 'Ranking', view: mountRanking, access: 'private' },
   { path: '/partida/:id', title: 'Partida', view: mountGame, access: 'private' },
   { path: '/entrenamiento', title: 'Entrenamiento', view: mountTraining },
+  // Rutas antiguas (en valenciano): los enlaces guardados siguen funcionando.
+  { path: '/registre', redirect: '/registro' },
+  { path: '/entrenament', redirect: '/entrenamiento' },
 ]
 
 const notFound = { path: '*', title: 'Página no encontrada', view: mountNotFound }

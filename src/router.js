@@ -7,6 +7,9 @@
 // - access: 'public' (por defecto), 'private' (requiere sesión) o 'guest' (solo sin
 //   sesión, como /login y /registro).
 //
+// Un alias es { path, redirect }: lleva a otra ruta conservando la query. Sirve para las
+// rutas antiguas (/registre → /registro, /entrenament → /entrenamiento).
+//
 // La parte pura (matchRoute, resolveNavigation) no toca el DOM y se testea con Vitest.
 
 /** Convierte '/partida/:id' en una expresión regular y la lista de parámetros. */
@@ -44,16 +47,18 @@ export function matchRoute(routes, pathname) {
 /**
  * Decide qué hacer al navegar a `url` (pathname + search):
  * - { type: 'render', route, params, query } para pintar la ruta (o la 404 si no existe).
- * - { type: 'redirect', to } si la ruta es privada sin sesión (→ /login?redirect=...)
- *   o es solo para invitados con sesión (→ la ruta de `redirect` o /).
+ * - { type: 'redirect', to } si la ruta es un alias (→ su destino, con la misma query),
+ *   es privada sin sesión (→ /login?redirect=...) o es solo para invitados con sesión
+ *   (→ la ruta de `redirect` o /).
  */
 export function resolveNavigation(routes, notFound, url, isAuthenticated) {
-  const { pathname, searchParams } = new URL(url, 'http://localhost')
+  const { pathname, search, searchParams } = new URL(url, 'http://localhost')
   const query = Object.fromEntries(searchParams)
   const found = matchRoute(routes, pathname)
   if (!found) return { type: 'render', route: notFound, params: {}, query }
 
   const { route, params } = found
+  if (route.redirect) return { type: 'redirect', to: route.redirect + search }
   if (route.access === 'private' && !isAuthenticated) {
     return { type: 'redirect', to: `/login?redirect=${encodeURIComponent(pathname)}` }
   }
