@@ -1,0 +1,7 @@
+/* Punto de entrada de los estilos globales. */
+
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/inter';
+@import './tokens.css';
+@import './base.css';
+@import './components.css';

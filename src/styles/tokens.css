@@ -1,0 +1,66 @@
+/* Tokens del sistema de diseño (sección 7 de la propuesta). */
+
+:root {
+  /* Colores base */
+  --color-bg: #0b1220;
+  --color-surface: #121d2e;
+  --color-border: #26364b;
+  --color-text: #f1f5f9;
+  --color-text-muted: #a8b6cb;
+
+  /* Facciones: color de identificación (vores, texto) y de fondo de casilla */
+  --color-blue: #3b82f6;
+  --color-blue-cell: #1d4ed8;
+  --color-orange: #fb923c;
+  --color-orange-cell: #c2410c;
+  --color-purple: #a78bfa;
+  --color-purple-cell: #6d28d9;
+  --color-pink: #f472b6;
+  --color-pink-cell: #be185d;
+  --color-neutral: #26364b;
+
+  /* Estados */
+  --color-success: #34d399;
+  --color-error: #f87171;
+  --color-special: #fbbf24;
+
+  /* Tipografía */
+  --font-display: 'Space Grotesk Variable', system-ui, sans-serif;
+  --font-ui: 'Inter Variable', Arial, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.25rem;
+
+  /* Espaciado (sistema de 4/8 px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radios */
+  --radius-card: 12px;
+  --radius-cell: 8px;
+  --radius-control: 8px;
+
+  /* Layout */
+  --content-max: 1200px;
+  --page-margin: var(--space-6);
+  --control-height: 44px;
+
+  /* Movimiento (120-200 ms; se anula con prefers-reduced-motion) */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (max-width: 639px) {
+  :root {
+    --page-margin: var(--space-4);
+  }
+}

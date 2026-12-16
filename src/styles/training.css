@@ -1,113 +1,322 @@
-/* Estilo mínimo de la página de entrenamiento. */
+/* Página de entrenamiento: pantalla de partida de la sección 9 de la propuesta. */
 
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
-  background: #f4f4f6;
-  color: #1d1d24;
-}
-
-.training {
-  max-width: 560px;
+.game {
+  max-width: var(--content-max);
   margin: 0 auto;
-  padding: 1rem;
-}
-
-.training h1 {
-  font-size: 1.4rem;
-  margin: 0 0 0.5rem;
-}
-
-.training__help {
-  font-size: 0.9rem;
-  margin: 0 0 1rem;
-}
-
-.blue { color: #1f5fd1; }
-
-.training__mode {
-  display: block;
-  margin-bottom: 0.75rem;
-  font-size: 0.9rem;
-}
-
-.training__status {
-  margin-bottom: 0.75rem;
-}
-
-.timer { margin-bottom: 0.4rem; }
-
-.scores {
+  padding: var(--space-4) var(--page-margin) var(--space-6);
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Barra superior discreta */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  letter-spacing: 0.12em;
+}
+
+.topbar__title { font-size: var(--text-sm); }
+
+/* Marcadores: bloques simétricos alrededor del reloj */
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.scoreboard[data-players='4'] { --columns: 5; }
+
+.scoreboard__player,
+.scoreboard__clock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.scoreboard__clock { align-items: center; text-align: center; }
+
+/* Los jugadores a la derecha del reloj se alinean a la derecha. */
+.scoreboard__clock ~ .scoreboard__player { align-items: flex-end; text-align: right; }
+
+.scoreboard__name {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--color-text-muted);
+}
+
+.scoreboard__player .scoreboard__name { color: var(--faction); }
+
+.scoreboard__points { font-family: var(--font-display); font-size: var(--text-xl); }
+.scoreboard__time { font-family: var(--font-display); font-size: var(--text-2xl); }
+.scoreboard__detail { font-size: var(--text-sm); }
+
+.scoreboard__player.is-eliminated { opacity: 0.45; }
+
+.scoreboard__player--blue,
+.rival--blue,
+.ranking__row--blue { --faction: var(--color-blue); }
+
+.scoreboard__player--orange,
+.rival--orange,
+.ranking__row--orange { --faction: var(--color-orange); }
+
+.scoreboard__player--purple,
+.rival--purple,
+.ranking__row--purple { --faction: var(--color-purple); }
+
+.scoreboard__player--pink,
+.rival--pink,
+.ranking__row--pink { --faction: var(--color-pink); }
+
+/* Tablero central y paneles laterales del mismo ancho */
+.game__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-areas: 'me board side';
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.game__layout > .panel:first-child { grid-area: me; }
+.game__layout > .panel:last-child { grid-area: side; }
+.board-wrap { grid-area: board; }
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.panel__subtitle {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.panel__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.panel__seed,
+.panel__note { font-size: var(--text-xs); }
+
+.stats {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.stats > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.stats dt { color: var(--color-text-muted); font-size: var(--text-sm); }
+.stats dd { margin: 0; font-size: var(--text-lg); }
+
+.help {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  display: grid;
+  gap: var(--space-1);
+}
+
+kbd {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: var(--text-xs);
+}
+
+.rival {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--faction);
+}
+
+/* Clasificación en directo (tots contra tots) */
+.ranking {
   margin: 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  gap: var(--space-2);
 }
 
-.score small {
-  display: block;
-  font-size: 0.75rem;
-  color: #666;
+.ranking__row {
+  display: grid;
+  grid-template-columns: 2ch 1fr auto;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--faction);
+  border-radius: 4px;
+  background: var(--color-bg);
 }
 
-.score.is-eliminated { opacity: 0.5; }
+.ranking__name { font-weight: 600; }
 
-.score--blue strong { color: #1f5fd1; }
-.score--purple strong { color: #7b3fc4; }
-.score--orange strong { color: #d9730d; }
-.score--pink strong { color: #d43f8d; }
+.ranking__row.is-eliminated {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+/* Tablero: casillas cuadradas y homogéneas */
+.board-wrap {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
 
 .board {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(var(--size, 7), 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(var(--size, 7), minmax(0, 1fr));
+  gap: var(--board-gap, 6px);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
 }
 
 .cell {
+  position: relative;
   aspect-ratio: 1;
-  border: 2px solid transparent;
-  border-radius: 6px;
-  font: inherit;
-  font-size: 1.1rem;
-  font-weight: 600;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-cell);
+  background: var(--color-neutral);
+  color: var(--color-text);
+  /* El número escala con el ancho del tablero y el número de columnas. */
+  font-size: calc(100cqi / var(--size, 7) * 0.36);
   cursor: pointer;
-  color: #1d1d24;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-base) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
 }
 
-.cell--neutral { background: #dcdce2; }
-.cell--blue { background: #1f5fd1; color: #fff; }
-.cell--orange { background: #d9730d; color: #fff; }
-.cell--purple { background: #7b3fc4; color: #fff; }
-.cell--pink { background: #d43f8d; color: #fff; }
+.cell__value { line-height: 1; }
 
-.cell.is-selected {
-  border-color: #1d1d24;
-  outline: 3px solid #ffd23f;
+.cell__mark {
+  position: absolute;
+  top: 0.3em;
+  left: 0.4em;
+  font-size: 0.42em;
+  font-weight: 600;
+  opacity: 0.75;
 }
 
+.cell--neutral { color: var(--color-text-muted); }
+.cell--neutral .cell__mark { opacity: 0.45; }
+.cell--blue { background: var(--color-blue-cell); color: #fff; }
+.cell--orange { background: var(--color-orange-cell); color: #fff; }
+.cell--purple { background: var(--color-purple-cell); color: #fff; }
+.cell--pink { background: var(--color-pink-cell); color: #fff; }
+
+.cell:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--color-text-muted); }
+
+/* Origen seleccionado: contorno blanco de 3 px */
+.cell.is-selected { box-shadow: 0 0 0 3px var(--color-text); }
+
+/* Destino válido: contorno verde discontinuo y un punto, no solo color */
 .cell.is-target {
-  border: 2px dashed #1d1d24;
-  box-shadow: inset 0 0 0 3px #ffd23f;
+  outline: 2px dashed var(--color-success);
+  outline-offset: -2px;
 }
 
-.cell:disabled { cursor: default; opacity: 0.85; }
-
-.training__message {
-  min-height: 1.4em;
-  margin: 0.75rem 0;
-  font-size: 0.95rem;
+.cell.is-target::after {
+  content: '';
+  position: absolute;
+  right: 0.35em;
+  bottom: 0.35em;
+  width: 0.28em;
+  height: 0.28em;
+  border-radius: 50%;
+  background: var(--color-success);
 }
 
-.training__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+.cell:disabled { cursor: default; }
+
+/* Cambio de propietario: pulso breve (se anula con prefers-reduced-motion) */
+.cell.is-changed { animation: cell-pop var(--duration-base) var(--ease); }
+
+@keyframes cell-pop {
+  from { transform: scale(0.85); }
+  to { transform: scale(1); }
 }
 
-.training__seed {
-  font-size: 0.8rem;
-  color: #666;
+/* Zona inferior de estado, estable y sin tapar el juego */
+.game__status {
+  min-height: 1.5em;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.game__status[data-kind='error'] { color: var(--color-error); }
+.game__status[data-kind='success'] { color: var(--color-success); }
+
+/* 640-1023 px: marcadores arriba, tablero centrado y paneles debajo */
+@media (max-width: 1023px) {
+  .game__layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'board board'
+      'me side';
+  }
+
+  .board-wrap { max-width: 560px; }
+}
+
+/* Menos de 640 px: una columna, marcadores compactos y tablero a todo el ancho */
+@media (max-width: 639px) {
+  .topbar__title { display: none; }
+
+  .game__layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'board' 'me' 'side';
+    gap: var(--space-4);
+  }
+
+  .board {
+    --board-gap: 4px;
+    padding: var(--space-2);
+  }
+
+  .scoreboard__points { font-size: var(--text-lg); }
+  .scoreboard__time { font-size: var(--text-xl); }
+
+  /* 4 jugadores: marcadores en 2 × 2 con el reloj encima */
+  .scoreboard[data-players='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scoreboard[data-players='4'] .scoreboard__clock {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .scoreboard[data-players='4'] .scoreboard__player { align-items: flex-start; text-align: left; }
 }
