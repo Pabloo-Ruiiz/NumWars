@@ -6,8 +6,10 @@ import { escapeHtml } from './dom.js'
 import { mountTabs } from './tabs.js'
 import '../styles/pages.css'
 
-// Sin Realtime todavía (fase 8): el lobby se actualiza solo cada cierto tiempo.
+// El lobby no usa Realtime: se actualiza solo cada cierto tiempo, más a menudo si tengo
+// una sala esperando rivales (para entrar a la partida en cuanto se llene).
 const POLL_MS = 10_000
+const POLL_WAITING_MS = 3_000
 const RANKING_SUMMARY = 5
 
 const MODE_SHORT = { duel: 'Duel 1 vs 1', ffa: 'Tots contra tots' }
@@ -277,7 +279,7 @@ export function mountLobby(outlet, { navigate }) {
     pollTimer = setTimeout(async () => {
       if (!document.hidden && !busy) await loadRooms({ quiet: true })
       if (alive) poll()
-    }, POLL_MS)
+    }, myRooms.size ? POLL_WAITING_MS : POLL_MS)
   }
 
   loadRooms()

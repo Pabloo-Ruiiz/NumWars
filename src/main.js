@@ -67,8 +67,15 @@ const router = createRouter({
 })
 
 // Al iniciar o cerrar sesión (o si caduca) se vuelve a resolver la ruta actual: las
-// protegidas redirigen a /login y /login redirige al destino.
-auth.onChange(() => router.refresh())
+// protegidas redirigen a /login y /login redirige al destino. Al renovar el token solo
+// se actualiza el menú: volver a montar la página cortaría una partida en juego.
+let wasAuthenticated = auth.isAuthenticated()
+auth.onChange(() => {
+  const authenticated = auth.isAuthenticated()
+  if (authenticated === wasAuthenticated) return updateMenu()
+  wasAuthenticated = authenticated
+  router.refresh()
+})
 
 // Antes de pintar la primera página se renueva el token si ha caducado; si ya no se
 // puede renovar, la sesión se borra y las rutas protegidas llevan a /login.

@@ -347,3 +347,38 @@ kbd {
   justify-content: center;
   gap: var(--space-3);
 }
+
+/* Cuenta atrás hasta starts_at, encima del tablero */
+.board-wrap { position: relative; }
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+  border-radius: var(--radius-card);
+  pointer-events: none;
+}
+
+.countdown[hidden] { display: none; }
+.countdown__label { font-size: var(--text-sm); color: var(--color-text-muted); }
+.countdown__value { font-family: var(--font-display); font-size: 4rem; line-height: 1; }
+
+/* Panel de resultado de la partida en línea */
+.result { margin-top: var(--space-5); }
+.result:focus { outline: none; }
+.result[data-outcome='win'] .result__title { color: var(--color-success); }
+.result[data-outcome='loss'] .result__title { color: var(--color-error); }
+.result__table { max-width: 560px; }
+.result__table th[scope='row'] { font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--color-text); font-size: var(--text-sm); }
+.result__row.is-me { background: var(--color-bg); }
+
+.faction { font-weight: 700; }
+.faction--blue { color: var(--color-blue); }
+.faction--orange { color: var(--color-orange); }
+.faction--purple { color: var(--color-purple); }
+.faction--pink { color: var(--color-pink); }
