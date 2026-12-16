@@ -52,3 +52,4 @@ npm run coverage  # tests + cobertura de src/game y src/api (falla si < 100%)
 ## Notas
 
 - Todos los comandos se ejecutan desde la raíz del repositorio.
+- Hay un hook de git `pre-push` (husky, en `.husky/pre-push`) que ejecuta `npm run coverage` y bloquea el push si falla. Se instala solo con `npm install` (script `prepare`).
