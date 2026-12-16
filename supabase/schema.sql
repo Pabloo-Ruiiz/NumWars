@@ -252,6 +252,15 @@ grant execute on function private.is_game_player(uuid), private.game_status(uuid
 
 revoke all on public.profiles, public.games, public.game_players, public.cells from anon;
 
+-- Permisos de tabla de los usuarios con sesión. Los proyectos nuevos de Supabase no los
+-- conceden por defecto: sin ellos Postgres responde "permission denied" (42501) antes
+-- de llegar a RLS. Qué filas se pueden leer o escribir lo deciden las políticas.
+grant select on public.profiles, public.games, public.game_players, public.cells to authenticated;
+grant insert on public.games, public.game_players, public.cells to authenticated;
+grant delete on public.game_players to authenticated;
+-- TRUNCATE se salta RLS: nadie lo necesita desde el cliente.
+revoke truncate on public.profiles, public.games, public.game_players, public.cells from authenticated;
+
 revoke update on public.profiles from authenticated;
 grant update (username) on public.profiles to authenticated;
 
