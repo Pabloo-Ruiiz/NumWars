@@ -4,7 +4,6 @@
 // Estructura según el mockup de escritorio de la sección 9 de la propuesta.
 
 import {
-  MAX_ENERGY,
   OWNER,
   MODE,
   getModeConfig,
@@ -20,20 +19,12 @@ import { isAdjacent, validateMove, playMove } from '../game/moves.js'
 import { calculateScore, rankPlayers, determineWinner } from '../game/score.js'
 import { BOT_MOVE_MS, chooseBotMove } from '../game/bot.js'
 import { BOLT_SVG, buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
+import { LABEL, MARK, chip, fillStats as fillStatBlock, statBlock } from './arena.js'
 import '../styles/game.css'
-import '../styles/training.css'
+import '../styles/arena.css'
 
 const PLAYER = OWNER.BLUE
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]]
-const LABEL = {
-  blue: 'Azul',
-  purple: 'Violeta',
-  orange: 'Naranja',
-  pink: 'Rosa',
-  neutral: 'Neutral',
-}
-// Inicial de cada facción en la casilla (sección 7): la propiedad no depende solo del color.
-const MARK = { blue: 'B', purple: 'V', orange: 'T', pink: 'R', neutral: 'N' }
 const URGENT_SECONDS = 10 // últimos segundos: el reloj se pone en rojo
 const BOT_START_MS = 2500 // margen inicial antes de que los bots empiecen a jugar
 const BOT_JITTER_MS = 400 // variación aleatoria entre turnos de bot (no van al compás)
@@ -42,28 +33,13 @@ const BOT_JITTER_MS = 400 // variación aleatoria entre turnos de bot (no van al
 const ICON_RESTART =
   '<svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
-const chip = (player) =>
-  `<span class="faction-chip faction-chip--${player}" aria-hidden="true">${MARK[player]}</span>`
-
-// Fila de estadística con un medidor opcional (fracción entre 0 y 1).
-const statRow = (key, term, meter = false) => `
-  <div class="stat stat--${key}">
-    <dt>${term}</dt>
-    <dd>
-      <span class="stat__value tabular" data-stat="${key}">0</span>
-      ${meter ? `<span class="stat__of tabular" data-of="${key}"></span><span class="meter" aria-hidden="true"><span class="meter__fill" data-meter="${key}"></span></span>` : ''}
-    </dd>
-  </div>`
-
-const statBlock = () => statRow('points', 'Puntos') + statRow('energy', 'Energía', true) + statRow('territories', 'Territorios', true)
-
 /**
  * Monta la página de entrenamiento dentro de `root`.
  * Devuelve una función que la desmonta (para el temporizador y los listeners).
  */
 export function mountTraining(root) {
   root.innerHTML = `
-    <section class="game game--training has-backdrop">
+    <section class="game game--arena has-backdrop">
       <div class="page-backdrop" aria-hidden="true"></div>
 
       <header class="arena-head">
@@ -437,23 +413,7 @@ export function mountTraining(root) {
     }
   }
 
-  // Rellena un bloque de estadísticas (Puntos, Energía, Territorios) sin recrearlo, para que
-  // los medidores se animen. Energía sobre el máximo posible; territorios sobre el tablero.
-  function fillStats(container, { points, energy, territories }) {
-    const total = board.cells.length
-    const maxEnergy = territories * MAX_ENERGY
-    const values = {
-      points: [points],
-      energy: [energy, `/ ${maxEnergy}`, maxEnergy ? energy / maxEnergy : 0],
-      territories: [territories, `/ ${total}`, territories / total],
-    }
-    for (const [key, [value, of, fraction]] of Object.entries(values)) {
-      container.querySelector(`[data-stat="${key}"]`).textContent = String(value)
-      if (of === undefined) continue
-      container.querySelector(`[data-of="${key}"]`).textContent = of
-      container.querySelector(`[data-meter="${key}"]`).style.transform = `scaleX(${fraction})`
-    }
-  }
+  const fillStats = (container, stats) => fillStatBlock(container, stats, board.cells.length)
 
   function renderPanels(scores) {
     fillStats(meEl, scores[PLAYER])

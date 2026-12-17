@@ -9,124 +9,6 @@
   gap: var(--space-4);
 }
 
-/* Barra superior discreta */
-.topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.topbar__heading { font-size: var(--text-lg); }
-
-.topbar__title { font-size: var(--text-sm); }
-
-/* Marcadores: bloques simétricos alrededor del reloj */
-.scoreboard {
-  display: grid;
-  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.scoreboard[data-players='4'] { --columns: 5; }
-
-.scoreboard__player,
-.scoreboard__clock {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.scoreboard__clock { align-items: center; text-align: center; }
-
-/* Los jugadores a la derecha del reloj se alinean a la derecha. */
-.scoreboard__clock ~ .scoreboard__player { align-items: flex-end; text-align: right; }
-
-.scoreboard__name {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--color-text-muted);
-}
-
-.scoreboard__player .scoreboard__name { color: var(--faction); }
-
-.scoreboard__points { display: inline-block; font-family: var(--font-display); font-size: var(--text-xl); }
-.scoreboard__time { font-family: var(--font-display); font-size: var(--text-2xl); }
-.scoreboard__detail { font-size: var(--text-sm); }
-
-.scoreboard__player.is-eliminated { opacity: 0.45; }
-
-.scoreboard__player--blue,
-.rival--blue,
-.ranking__row--blue { --faction: var(--color-blue); }
-
-.scoreboard__player--orange,
-.rival--orange,
-.ranking__row--orange { --faction: var(--color-orange); }
-
-.scoreboard__player--purple,
-.rival--purple,
-.ranking__row--purple { --faction: var(--color-purple); }
-
-.scoreboard__player--pink,
-.rival--pink,
-.ranking__row--pink { --faction: var(--color-pink); }
-
-/* Tablero central y paneles laterales del mismo ancho */
-.game__layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
-  grid-template-areas: 'me board side';
-  align-items: start;
-  gap: var(--space-5);
-}
-
-.game__layout > .panel:first-child { grid-area: me; }
-.game__layout > .panel:last-child { grid-area: side; }
-.board-wrap { grid-area: board; }
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.panel__subtitle {
-  margin-top: var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.panel__actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-.panel__seed,
-.panel__note { font-size: var(--text-xs); }
-
-.stats {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.stats > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.stats dt { color: var(--color-text-muted); font-size: var(--text-sm); }
-.stats dd { margin: 0; font-size: var(--text-lg); }
-
 .help {
   margin: 0;
   padding-left: var(--space-4);
@@ -142,40 +24,6 @@ kbd {
   border-radius: 4px;
   font-family: inherit;
   font-size: var(--text-xs);
-}
-
-.rival {
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: var(--faction);
-}
-
-/* Clasificación en directo (todos contra todos) */
-.ranking {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.ranking__row {
-  display: grid;
-  grid-template-columns: 2ch 1fr auto;
-  gap: var(--space-2);
-  align-items: baseline;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: rgb(11 18 32 / 0.6);
-  box-shadow: inset 1px 0 0 var(--faction);
-}
-
-.ranking__name { font-weight: 600; color: var(--faction); }
-
-.ranking__row.is-eliminated {
-  opacity: 0.5;
-  text-decoration: line-through;
 }
 
 /* Tablero: casillas cuadradas y homogéneas sobre una bandeja hundida */
@@ -360,11 +208,8 @@ kbd {
 }
 
 /* Puntuación: pequeño salto, en verde si sube y en rojo si baja. */
-.scoreboard__points,
 .score__points { transform-origin: center; }
-.scoreboard__points.is-up,
 .score__points.is-up { animation: score-up var(--duration-base) var(--ease); }
-.scoreboard__points.is-down,
 .score__points.is-down { animation: score-down var(--duration-base) var(--ease); }
 
 @keyframes score-up {
@@ -375,59 +220,6 @@ kbd {
 @keyframes score-down {
   from { transform: scale(0.9); color: var(--color-error); }
   to { transform: scale(1); }
-}
-
-/* Zona inferior de estado, estable y sin tapar el juego */
-.game__status {
-  min-height: 1.5em;
-  text-align: center;
-  color: var(--color-text-muted);
-}
-
-.game__status[data-kind='error'] { color: var(--color-error); }
-.game__status[data-kind='success'] { color: var(--color-success); }
-
-/* 640-1023 px: marcadores arriba, tablero centrado y paneles debajo */
-@media (max-width: 1023px) {
-  .game__layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'board board'
-      'me side';
-  }
-
-  .board-wrap { max-width: 560px; }
-}
-
-/* Menos de 640 px: una columna, marcadores compactos y tablero a todo el ancho */
-@media (max-width: 639px) {
-  .topbar__title { display: none; }
-
-  .game__layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'board' 'me' 'side';
-    gap: var(--space-4);
-  }
-
-  .board {
-    --board-gap: 4px;
-    padding: var(--space-2);
-  }
-
-  .scoreboard__points { font-size: var(--text-lg); }
-  .scoreboard__time { font-size: var(--text-xl); }
-
-  /* 4 jugadores: marcadores en 2 × 2 con el reloj encima */
-  .scoreboard[data-players='4'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .scoreboard[data-players='4'] .scoreboard__clock {
-    grid-column: 1 / -1;
-    order: -1;
-  }
-
-  .scoreboard[data-players='4'] .scoreboard__player { align-items: flex-start; text-align: left; }
 }
 
 /* Tablero de espera (partida todavía sin datos) */
@@ -441,7 +233,7 @@ kbd {
 }
 
 /* Panel de resultado (sección 10) */
-.result {
+.result__card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -483,7 +275,6 @@ kbd {
 .countdown__value { font-family: var(--font-display); font-size: 4rem; line-height: 1; }
 
 /* Panel de resultado de la partida en línea */
-.result { margin-top: var(--space-5); }
 .result:focus { outline: none; }
 .result[data-outcome='win'] .result__title { color: var(--color-success); }
 .result[data-outcome='loss'] .result__title { color: var(--color-error); }
@@ -496,10 +287,6 @@ kbd {
 .faction--orange { color: var(--color-orange); }
 .faction--purple { color: var(--color-purple); }
 .faction--pink { color: var(--color-pink); }
-
-/* El selector de modo del entrenamiento ocupa como mucho el ancho disponible. */
-.topbar__mode { max-width: 100%; }
-.topbar__mode .select { max-width: 100%; }
 
 /* Ayuda plegable: abierta en pantallas grandes, plegada en móvil (lo decide la vista). */
 .help-box > summary {

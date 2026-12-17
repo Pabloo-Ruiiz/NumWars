@@ -9,7 +9,7 @@ import { auth } from '../api/auth.js'
 import { measureClockOffset } from '../api/clock.js'
 import { eliminationOrder, games, GAME_ERROR } from '../api/games.js'
 import { realtime } from '../api/realtime.js'
-import { applyChanges, createBoard, fromIndex, getCell, isGenerator, OWNER } from '../game/board.js'
+import { applyChanges, createBoard, fromIndex, getCell, getModeConfig, isGenerator, MODE, OWNER } from '../game/board.js'
 import { cellEnergy, currentTick } from '../game/energy.js'
 import { isAdjacent, playMove, validateMove } from '../game/moves.js'
 import { calculateScore, determineWinner, rankPlayers, TERRITORY_POINTS } from '../game/score.js'
@@ -28,14 +28,14 @@ import {
 } from '../game/sync.js'
 import { escapeHtml } from './dom.js'
 import { BOLT_SVG, buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
+import { LABEL, MARK, chip, fillStats, statBlock } from './arena.js'
 import '../styles/game.css'
+import '../styles/arena.css'
 
 const LOOP_MS = 200
 const WAITING_POLL_MS = 3000
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]]
-const LABEL = { blue: 'Azul', purple: 'Violeta', orange: 'Naranja', pink: 'Rosa', neutral: 'Neutral' }
-// Inicial de cada facción en la casilla (sección 7): la propiedad no depende solo del color.
-const MARK = { blue: 'B', purple: 'V', orange: 'T', pink: 'R', neutral: 'N' }
+const URGENT_SECONDS = 10 // últimos segundos: el reloj se pone en rojo
 
 const formatTime = (ms) => {
   const seconds = Math.ceil(Math.max(0, ms) / 1000)
@@ -52,76 +52,101 @@ export function mountGame(outlet, { params, navigate }) {
   const user = auth.getUser()
 
   outlet.innerHTML = `
-    <div class="game">
-      <header class="topbar">
-        <h1 class="topbar__heading">Partida en directo</h1>
-        <span class="muted topbar__title" data-connection>Conectando…</span>
+    <section class="game game--arena game--live has-backdrop" data-live>
+      <div class="page-backdrop" aria-hidden="true"></div>
+
+      <header class="arena-head match-head">
+        <h1 class="visually-hidden">Partida en directo</h1>
+        <p class="match-mode" data-mode-label hidden></p>
+        <p class="live-pill" data-connection data-state="connecting">
+          <span class="live-pill__dot" aria-hidden="true"></span><span data-connection-text>Conectando…</span>
+        </p>
       </header>
 
-      <section class="scoreboard" data-scoreboard aria-label="Marcadores"></section>
-
-      <div class="game__layout">
-        <aside class="card panel" aria-labelledby="game-me-title">
-          <h2 class="card__title" id="game-me-title">Tú</h2>
-          <dl class="stats" data-me></dl>
-          <details class="help-box" data-help>
-            <summary class="panel__subtitle">Ayuda</summary>
-          <ul class="help">
-            <li>Selecciona una casilla tuya y después una adyacente.</li>
-            <li>Si es tuya, la refuerzas; si no, la atacas.</li>
-            <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
-            <li>${BOLT_SVG} Los generadores recuperan 2 en vez de 1 si son tuyos.</li>
-            <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
-          </ul>
-          </details>
-        </aside>
-
-        <div class="board-wrap">
-          <div class="board board--loading" role="grid" aria-busy="true" aria-label="Tablero"></div>
-          <div class="countdown" data-countdown hidden>
-            <span class="countdown__label">La partida empieza en</span>
-            <span class="countdown__value tabular" data-countdown-value role="timer"></span>
+      <div class="arena">
+        <div class="arena-col arena-col--left" data-col="left">
+          <p class="arena-panel arena-note" data-note>Cargando la partida…</p>
+          <div class="arena-panel arena-panel--aux">
+            <details class="help-box" data-help>
+              <summary>Cómo se juega</summary>
+              <ul class="help">
+                <li>Selecciona una casilla tuya y después una adyacente.</li>
+                <li>Si es tuya, la refuerzas; si no, la atacas.</li>
+                <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
+                <li>${BOLT_SVG} Los generadores recuperan 2 en vez de 1 si son tuyos.</li>
+                <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
+              </ul>
+            </details>
           </div>
         </div>
 
-        <aside class="card panel" aria-labelledby="game-side-title">
-          <h2 class="card__title" id="game-side-title">Rival</h2>
-          <div data-side><p class="muted panel__note">Cargando la partida…</p></div>
-        </aside>
-      </div>
+        <div class="arena-board">
+          <section class="hud" aria-label="Marcadores">
+            <div class="hud__scores" data-scoreboard></div>
+            <div class="territory-bar" data-territory aria-hidden="true"></div>
+          </section>
+          <div class="board-wrap">
+            <div class="board board--loading" role="grid" aria-busy="true" aria-label="Tablero"></div>
+            <div class="countdown" data-countdown hidden>
+              <span class="countdown__label">La partida empieza en</span>
+              <span class="countdown__value tabular" data-countdown-value role="timer"></span>
+            </div>
+          </div>
+          <p class="arena-status" data-message role="status" aria-live="polite" aria-atomic="true">Cargando la partida…</p>
 
-      <p class="game__status" data-message role="status" aria-live="polite" aria-atomic="true">Cargando la partida…</p>
-
-      <section class="card result" data-result hidden aria-labelledby="result-title" tabindex="-1">
-        <h2 class="result__title" id="result-title" data-result-title></h2>
-        <p class="muted" data-result-reason></p>
-        <table class="table result__table">
-          <caption class="visually-hidden">Clasificación final</caption>
-          <thead>
-            <tr>
-              <th scope="col">#</th>
-              <th scope="col">Jugador</th>
-              <th scope="col" class="num">Puntos</th>
-              <th scope="col" class="num">Territorios</th>
-              <th scope="col" class="num">Energía</th>
-            </tr>
-          </thead>
-          <tbody data-result-rows></tbody>
-        </table>
-        <div class="result__actions">
-          <a class="btn btn--secondary" href="/">Volver al lobby</a>
-          <button type="button" class="btn btn--primary" data-new-game>Nueva partida</button>
+          <section class="result" data-result hidden aria-labelledby="result-title" tabindex="-1">
+            <div class="result__card">
+              <h2 class="result__title" id="result-title" data-result-title></h2>
+              <p class="result__reason" data-result-reason></p>
+              <table class="table result__table">
+                <caption class="visually-hidden">Clasificación final</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Jugador</th>
+                    <th scope="col" class="num">Puntos</th>
+                    <th scope="col" class="num result__territories">Territorios</th>
+                    <th scope="col" class="num result__energy">Energía</th>
+                  </tr>
+                </thead>
+                <tbody data-result-rows></tbody>
+              </table>
+              <div class="result__actions">
+                <a class="btn btn--secondary" href="/">Volver al lobby</a>
+                <button type="button" class="btn btn--primary" data-new-game>Nueva partida</button>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
-    </div>`
+
+        <div class="arena-col arena-col--right" data-col="right">
+          <div class="arena-panel arena-panel--aux">
+            <details class="help-box legend" data-legend>
+              <summary>Leyenda</summary>
+              <ul class="legend__list">
+                <li><span class="legend__swatch legend__swatch--mine" aria-hidden="true"></span>Tu territorio</li>
+                <li><span class="legend__swatch legend__swatch--enemy" aria-hidden="true"></span>Territorio rival</li>
+                <li><span class="legend__swatch legend__swatch--neutral" aria-hidden="true"></span>Neutral</li>
+                <li><span class="legend__swatch legend__swatch--generator" aria-hidden="true">${BOLT_SVG}</span>Generador</li>
+                <li><span class="legend__swatch legend__swatch--target" aria-hidden="true"></span>Destino válido</li>
+              </ul>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>`
 
   const $ = (selector) => outlet.querySelector(selector)
   const boardEl = $('.board')
+  const rootEl = $('[data-live]')
   const scoreboardEl = $('[data-scoreboard]')
-  const meEl = $('[data-me]')
-  const sideEl = $('[data-side]')
+  const territoryEl = $('[data-territory]')
+  const columnEls = { left: $('[data-col="left"]'), right: $('[data-col="right"]') }
+  const noteEl = $('[data-note]')
+  const modeLabelEl = $('[data-mode-label]')
   const messageEl = $('[data-message]')
   const connectionEl = $('[data-connection]')
+  const connectionTextEl = $('[data-connection-text]')
   const countdownEl = $('[data-countdown]')
   const countdownValueEl = $('[data-countdown-value]')
   const resultEl = $('[data-result]')
@@ -144,6 +169,10 @@ export function mountGame(outlet, { params, navigate }) {
   let woreAt = -1 // casilla rival que acabo de desgastar
   let renderedTick = -1
   let shownTime = ''
+  let timerEl = null
+  let clockEl = null
+  let timeBarEl = null
+  let cardEls = {} // { color: tarjeta del jugador }
   let shownCountdown = ''
   let loopTimer = null
   let waitTimer = null
@@ -195,14 +224,22 @@ export function mountGame(outlet, { params, navigate }) {
     messageEl.dataset.kind = kind
   }
 
+  // Estado de la conexión en la cabecera: el punto cambia de color según `state`
+  // (connecting | live | over | none) y el texto se anuncia como el resto de la página.
+  function setConnection(text, state) {
+    if (connectionTextEl.textContent !== text) connectionTextEl.textContent = text
+    connectionEl.dataset.state = state
+  }
+
   function fail(text) {
     phase = 'error'
     stopTimers()
     boardEl.classList.remove('board--loading')
     boardEl.setAttribute('aria-busy', 'false')
-    sideEl.innerHTML = `<p class="muted panel__note">${escapeHtml(text)}</p>`
+    noteEl.textContent = text
+    noteEl.hidden = false
     setMessage(text, 'error')
-    connectionEl.textContent = ''
+    setConnection('', 'none')
   }
 
   function stopTimers() {
@@ -244,7 +281,9 @@ export function mountGame(outlet, { params, navigate }) {
   // Sala todavía en espera (se ha entrado por el enlace): se comprueba cada 3 s.
   function waitForPlayers() {
     phase = 'waiting'
-    connectionEl.textContent = ''
+    showMode()
+    setConnection('En espera', 'connecting')
+    noteEl.textContent = `Sala en espera: ${players.length} de ${game.maxPlayers} jugadores.`
     setMessage(`Esperando rivales (${players.length}/${game.maxPlayers}). La partida empezará en cuanto se llene.`)
     waitTimer = setTimeout(async () => {
       try {
@@ -273,6 +312,7 @@ export function mountGame(outlet, { params, navigate }) {
     sync = createSync(boardFromCells(game.mode, cells))
     buildBoard()
     buildScoreboard()
+    buildPanels()
 
     if (game.status === 'finished') return showFinishedFromServer()
 
@@ -290,11 +330,11 @@ export function mountGame(outlet, { params, navigate }) {
     if (!alive) return
     if (status === 'subscribed') {
       everSubscribed = true
-      connectionEl.textContent = 'En directo'
+      setConnection('En directo', 'live')
       // Tras unirse (también al reconectar) se recarga: los eventos perdidos no se reenvían.
       resync()
     } else if (status === 'error' || status === 'joining') {
-      connectionEl.textContent = everSubscribed ? 'Reconectando…' : 'Conectando…'
+      setConnection(everSubscribed ? 'Reconectando…' : 'Conectando…', 'connecting')
     }
   }
 
@@ -455,10 +495,18 @@ export function mountGame(outlet, { params, navigate }) {
   }
 
   function updateTimer() {
-    const text = formatTime(phase === 'finished' ? 0 : Math.min(game.endsAt - now(), game.endsAt - game.startsAt))
+    if (!timerEl) return
+    const duration = game.endsAt - game.startsAt
+    const remaining = phase === 'finished' ? 0 : Math.max(0, Math.min(game.endsAt - now(), duration))
+    const text = formatTime(remaining)
     if (text !== shownTime) {
-      scoreboardEl.querySelector('[data-timer]').textContent = text
+      timerEl.textContent = text
       shownTime = text
+      // Barra de tiempo restante (transform: no provoca reflow) y aviso en los últimos segundos.
+      timeBarEl.style.transform = `scaleX(${remaining / duration})`
+      const seconds = Math.ceil(remaining / 1000)
+      clockEl.classList.toggle('is-urgent', phase === 'playing' && seconds <= URGENT_SECONDS)
+      clockEl.classList.toggle('is-over', phase === 'finished')
     }
   }
 
@@ -562,7 +610,7 @@ export function mountGame(outlet, { params, navigate }) {
     subscription?.unsubscribe()
     subscription = null
     countdownEl.hidden = true
-    connectionEl.textContent = 'Partida terminada'
+    setConnection('Partida terminada', 'over')
     render()
 
     const me = rows.find((row) => row.color === myColor)
@@ -578,10 +626,10 @@ export function mountGame(outlet, { params, navigate }) {
         (row) => `
         <tr class="result__row result__row--${row.color}${row.color === myColor ? ' is-me' : ''}">
           <td>${row.position}</td>
-          <th scope="row">${playerName(row.color)}${row.color === myColor ? ' <span class="muted">(tú)</span>' : ''}</th>
+          <th scope="row">${chip(row.color)}${playerName(row.color)}${row.color === myColor ? ' <span class="muted">(tú)</span>' : ''}</th>
           <td class="num">${row.eliminated ? '—' : row.points}</td>
-          <td class="num">${row.eliminated ? 'Eliminado' : row.territories}</td>
-          <td class="num">${row.eliminated ? '—' : row.energy}</td>
+          <td class="num result__territories">${row.eliminated ? 'Eliminado' : row.territories}</td>
+          <td class="num result__energy">${row.eliminated ? '—' : row.energy}</td>
         </tr>`,
       )
       .join('')
@@ -593,7 +641,18 @@ export function mountGame(outlet, { params, navigate }) {
   // ---- Pintado -----------------------------------------------------------------
 
   const playerName = (color) =>
-    `<span class="faction faction--${color}">${LABEL[color]}</span> ${escapeHtml(byColor[color]?.username ?? '')}`
+    `<span class="result__player"><span class="faction faction--${color}">${LABEL[color]}</span> ${escapeHtml(byColor[color]?.username ?? '')}</span>`
+  const username = (color) => escapeHtml(byColor[color]?.username ?? '—')
+
+  // Modalidad en la cabecera (Duelo 7 × 7 o Todos contra todos 9 × 9).
+  function showMode() {
+    const { size } = getModeConfig(game.mode)
+    const ffa = game.mode === MODE.FFA
+    const colors = ffa ? ['blue', 'purple', 'orange', 'pink'] : ['blue', 'orange']
+    modeLabelEl.innerHTML = `<span class="match-mode__swatch" aria-hidden="true">${colors.map((color) => `<i class="match-mode__dot--${color}"></i>`).join('')}</span>
+      <span>${ffa ? 'Todos contra todos' : 'Duelo'}</span> <span class="match-mode__meta">${size} × ${size}</span>`
+    modeLabelEl.hidden = false
+  }
 
   // El Tab entra en el tablero por la casilla inicial del jugador (o la primera si ya no tiene).
   function buildBoard() {
@@ -609,29 +668,70 @@ export function mountGame(outlet, { params, navigate }) {
     previousCells = []
   }
 
+  // Marcadores: la mitad de los jugadores a cada lado del reloj (azul | tiempo | naranja).
+  // Debajo, la barra de dominio: el reparto del tablero entre facciones y casillas neutrales.
   function buildScoreboard() {
     const colors = sync.official.players
     const half = Math.ceil(colors.length / 2)
     const block = (color) => `
-      <div class="scoreboard__player scoreboard__player--${color}" data-player="${color}">
-        <span class="scoreboard__name">${LABEL[color]} · ${escapeHtml(byColor[color]?.username ?? '—')}${color === myColor ? ' (tú)' : ''}</span>
-        <span class="scoreboard__points tabular"><span data-points>0</span> pts</span>
-        <span class="scoreboard__detail muted" data-detail></span>
+      <div class="score score--${color}" data-player="${color}">
+        ${chip(color)}
+        <div class="score__body">
+          <span class="score__name">${username(color)}</span>
+          <span class="score__detail" data-detail></span>
+        </div>
+        <span class="score__points tabular"><span data-points>0</span><span class="score__unit">pts</span></span>
       </div>`
     scoreboardEl.dataset.players = String(colors.length)
     scoreboardEl.innerHTML = `
       ${colors.slice(0, half).map(block).join('')}
-      <div class="scoreboard__clock">
-        <span class="scoreboard__name">Tiempo restante</span>
-        <span class="scoreboard__time tabular" data-timer>--:--</span>
+      <div class="clock" data-clock>
+        <span class="clock__time tabular" data-timer>--:--</span>
+        <span class="clock__bar"><span class="clock__fill" data-time-bar></span></span>
       </div>
       ${colors.slice(half).map(block).join('')}`
+    const order = [...colors.slice(0, half), OWNER.NEUTRAL, ...colors.slice(half)]
+    territoryEl.innerHTML = order
+      .map((color) => `<span class="territory-bar__part territory-bar__part--${color}" data-share="${color}"></span>`)
+      .join('')
+    timerEl = scoreboardEl.querySelector('[data-timer]')
+    clockEl = scoreboardEl.querySelector('[data-clock]')
+    timeBarEl = scoreboardEl.querySelector('[data-time-bar]')
     shownTime = ''
     previousPoints = {}
   }
 
-  const statsList = (items) =>
-    items.map(([term, value]) => `<div><dt>${term}</dt><dd class="tabular">${value}</dd></div>`).join('')
+  // Tarjetas de los jugadores, todas iguales: la mitad a la izquierda del tablero y la otra
+  // mitad a la derecha, en el mismo orden que el marcador. La mía lleva el borde de mi color.
+  function buildPanels() {
+    const colors = sync.official.players
+    const half = Math.ceil(colors.length / 2)
+    const ffa = colors.length > 2
+    const card = (color) => `
+      <article class="arena-panel player-card player-card--${color}${color === myColor ? ' is-me' : ''}" data-card="${color}" aria-labelledby="card-${color}">
+        <header class="arena-panel__head">
+          ${chip(color)}
+          <h2 class="player-card__title" id="card-${color}">
+            <span class="player-card__name">${username(color)}</span>
+            <span class="arena-panel__sub">${LABEL[color]}${ffa && color === myColor ? ' · Tú' : ''}</span>
+          </h2>
+          <span class="arena-panel__badge" data-badge>${ffa ? '' : color === myColor ? 'Tú' : 'Rival'}</span>
+        </header>
+        <dl class="stat-list">${statBlock()}</dl>
+      </article>`
+    noteEl.hidden = true
+    for (const el of Object.values(cardEls)) el.remove()
+    columnEls.left.insertAdjacentHTML('afterbegin', colors.slice(0, half).map(card).join(''))
+    columnEls.right.insertAdjacentHTML('afterbegin', colors.slice(half).map(card).join(''))
+    cardEls = Object.fromEntries(colors.map((color) => [color, $(`[data-card="${color}"]`)]))
+    rootEl.dataset.players = String(colors.length)
+    showMode()
+    // Ayuda y leyenda abiertas solo si sobra sitio (duelo en ventanas altas); así en
+    // ordenador cabe todo sin desplazarse.
+    const roomy = !ffa && matchMedia('(min-width: 640px) and (min-height: 860px)').matches
+    $('[data-help]').open = roomy
+    $('[data-legend]').open = roomy
+  }
 
   function render() {
     if (!sync) return
@@ -672,52 +772,40 @@ export function mountGame(outlet, { params, navigate }) {
     woreAt = -1
 
     const scores = calculateScore(board, tick)
+    const total = board.cells.length
     for (const color of board.players) {
       const { territories, points } = scores[color]
       const el = scoreboardEl.querySelector(`[data-player="${color}"]`)
       el.querySelector('[data-points]').textContent = String(points)
-      bumpScore(el.querySelector('.scoreboard__points'), previousPoints[color], points)
+      bumpScore(el.querySelector('.score__points'), previousPoints[color], points)
       previousPoints[color] = points
       el.querySelector('[data-detail]').textContent =
-        territories === 0 ? 'eliminado' : `${territories} ${territories === 1 ? 'territorio' : 'territorios'}`
+        territories === 0 ? 'Eliminado' : `${territories} ${territories === 1 ? 'territorio' : 'territorios'}`
       el.classList.toggle('is-eliminated', territories === 0)
+      fillStats(cardEls[color], scores[color], total)
+      cardEls[color].classList.toggle('is-eliminated', territories === 0)
     }
-
-    const me = scores[myColor]
-    meEl.innerHTML = statsList([
-      ['Puntos', me.points],
-      ['Energía', me.energy],
-      ['Territorios', me.territories],
-    ])
+    // Barra de dominio: cada parte crece según sus casillas (las neutrales, en el centro).
+    const owned = board.players.reduce((sum, color) => sum + scores[color].territories, 0)
+    for (const part of territoryEl.children) {
+      const color = part.dataset.share
+      part.style.flexGrow = String(color === OWNER.NEUTRAL ? total - owned : scores[color].territories)
+    }
     if (board.players.length > 2) {
-      // Clasificación en directo: supervivientes por puntos y eliminados tachados al final.
-      $('#game-side-title').textContent = 'Clasificación'
-      sideEl.innerHTML = `<ol class="ranking">${rankPlayers(scores, currentEliminationOrder())
-        .map(
-          ({ player, position, points, eliminated }) => `
-            <li class="ranking__row ranking__row--${player}${eliminated ? ' is-eliminated' : ''}">
-              <span class="ranking__pos tabular">${position}.</span>
-              <span class="ranking__name">${LABEL[player]} · ${escapeHtml(byColor[player]?.username ?? '—')}${player === myColor ? ' (tú)' : ''}</span>
-              <span class="ranking__points tabular">${eliminated ? 'Eliminado' : points}</span>
-            </li>`,
-        )
-        .join('')}</ol>`
-      if (game) updateTimer()
-      return
+      // Clasificación en directo en la insignia de cada tarjeta (los eliminados, al final).
+      for (const { player, position, eliminated } of rankPlayers(scores, currentEliminationOrder())) {
+        const badge = cardEls[player].querySelector('[data-badge]')
+        const text = eliminated ? 'Eliminado' : `${position}º`
+        if (badge.textContent !== text) badge.textContent = text
+        badge.dataset.position = eliminated ? '' : String(position)
+      }
+    } else {
+      for (const color of board.players) {
+        const badge = cardEls[color].querySelector('[data-badge]')
+        const text = scores[color].territories === 0 ? 'Eliminado' : color === myColor ? 'Tú' : 'Rival'
+        if (badge.textContent !== text) badge.textContent = text
+      }
     }
-    const rivals = board.players.filter((color) => color !== myColor)
-    sideEl.innerHTML = rivals
-      .map((color) => {
-        const { points, energy, territories } = scores[color]
-        return `
-          <p class="rival rival--${color}">${LABEL[color]} · ${escapeHtml(byColor[color]?.username ?? '—')}</p>
-          <dl class="stats">${statsList([
-            ['Puntos', points],
-            ['Energía', energy],
-            ['Territorios', territories],
-          ])}</dl>`
-      })
-      .join('')
     if (game) updateTimer()
   }
 
@@ -737,9 +825,6 @@ export function mountGame(outlet, { params, navigate }) {
       setMessage(`No se ha podido crear la sala. ${error.message}`, 'error')
     }
   })
-
-  // Ayuda plegada en móvil (menos de 640 px) y abierta en el resto.
-  $('[data-help]').open = !matchMedia('(max-width: 639px)').matches
 
   document.addEventListener('keydown', onKeyDown)
   load()
