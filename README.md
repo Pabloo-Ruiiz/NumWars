@@ -30,7 +30,7 @@ Proyecto de DWEC (2º DAW): frontend en JavaScript Vanilla con Vite y backend en
 
 Las reglas de movimiento son las mismas en los dos modos. La lógica del juego (`src/game/`) no supone ningún tamaño de tablero ni número de jugadores: los saca de la configuración del modo.
 
-Además hay un **modo entrenamiento** local (`/entrenamiento`), sin servidor y sin sesión, contra **bots de nivel medio** y con un botón de recarga manual, para practicar en cualquiera de los dos tableros. Cada bot mueve cada 1,5 s aproximadamente (escalonados entre sí): prueba todos sus movimientos legales y los valora (territorios, energía, generadores, recarga pendiente y casillas amenazadas por un vecino rival). El 60% de las veces elige el mejor; el resto, uno al azar entre los que también le mejoran la posición, así que nunca hace jugadas que le perjudiquen, pero deja pasar ocasiones.
+Además hay un **modo entrenamiento** local (`/entrenamiento`), sin servidor y sin sesión, contra **bots de nivel medio**, para practicar en cualquiera de los dos tableros. Cada bot mueve cada 1,5 s aproximadamente (escalonados entre sí): prueba todos sus movimientos legales y los valora (territorios, energía, generadores, recarga pendiente y casillas amenazadas por un vecino rival). El 60% de las veces elige el mejor; el resto, uno al azar entre los que también le mejoran la posición, así que nunca hace jugadas que le perjudiquen, pero deja pasar ocasiones.
 
 ## Páginas
 

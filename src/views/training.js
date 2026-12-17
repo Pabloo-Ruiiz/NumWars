@@ -15,7 +15,7 @@ import {
   applyChanges,
   isGenerator,
 } from '../game/board.js'
-import { cellEnergy, currentTick, materializeCell, regenRate } from '../game/energy.js'
+import { cellEnergy, currentTick } from '../game/energy.js'
 import { isAdjacent, validateMove, playMove } from '../game/moves.js'
 import { calculateScore, rankPlayers, determineWinner } from '../game/score.js'
 import { BOT_MOVE_MS, chooseBotMove } from '../game/bot.js'
@@ -41,8 +41,6 @@ const BOT_JITTER_MS = 400 // variación aleatoria entre turnos de bot (no van al
 // Iconos de los botones (SVG propios, trazo de 2 px).
 const ICON_RESTART =
   '<svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-const ICON_RECHARGE =
-  '<svg class="btn__icon" viewBox="26 24 12 16" aria-hidden="true" focusable="false"><path d="M34.2 24.5 26.8 33.4h4.6l-1.6 6.1 7.4-8.9h-4.6z" fill="currentColor"/></svg>'
 
 const chip = (player) =>
   `<span class="faction-chip faction-chip--${player}" aria-hidden="true">${MARK[player]}</span>`
@@ -69,10 +67,7 @@ export function mountTraining(root) {
       <div class="page-backdrop" aria-hidden="true"></div>
 
       <header class="arena-head">
-        <div class="arena-head__title">
-          <h1 class="arena-head__heading">Entrenamiento</h1>
-          <p class="arena-head__meta">Semilla <code class="tabular" data-seed></code></p>
-        </div>
+        <h1 class="visually-hidden">Entrenamiento</h1>
         <fieldset class="mode-switch arena-head__modes" data-mode>
           <legend class="visually-hidden">Modo de juego</legend>
           <label class="mode-switch__tab mode-switch__tab--duel">
@@ -87,10 +82,7 @@ export function mountTraining(root) {
           </label>
         </fieldset>
         <div class="arena-head__actions">
-          <button type="button" class="btn btn--secondary btn--tool" data-action="recharge" aria-label="Recarga manual (+1)" title="Recarga manual (+1)">
-            ${ICON_RECHARGE}<span class="btn__label">Recarga manual</span><span class="btn__badge tabular">+1</span>
-          </button>
-          <button type="button" class="btn btn--primary btn--tool" data-action="restart" aria-label="Reiniciar con nueva semilla" title="Reiniciar con nueva semilla">
+          <button type="button" class="btn btn--primary btn--tool" data-action="restart" aria-label="Reiniciar partida" title="Reiniciar partida">
             ${ICON_RESTART}<span class="btn__label">Reiniciar</span>
           </button>
         </div>
@@ -150,13 +142,11 @@ export function mountTraining(root) {
   const scoreboardEl = $('[data-scoreboard]')
   const territoryEl = $('[data-territory]')
   const messageEl = $('[data-message]')
-  const seedEl = $('[data-seed]')
   const meEl = $('[data-me]')
   const sideHeadEl = $('[data-side-head]')
   const sideEl = $('[data-side]')
   const modeEl = $('[data-mode]')
   const restartEl = $('[data-action="restart"]')
-  const rechargeEl = $('[data-action="recharge"]')
 
   let mode = MODE.DUEL
   let board
@@ -267,8 +257,6 @@ export function mountTraining(root) {
       .forEach((bot, i) => {
         nextBotAt[bot] = startsAt + BOT_START_MS + (i * BOT_MOVE_MS) / 3
       })
-    seedEl.textContent = String(seed)
-    rechargeEl.disabled = false
     buildBoard()
     buildScoreboard()
     buildSidePanel()
@@ -298,7 +286,6 @@ export function mountTraining(root) {
     if (result.finished) {
       clearInterval(timerId)
       selected = null
-      rechargeEl.disabled = true
       setMessage(describeResult(result), result.winner === PLAYER ? 'success' : 'info')
     }
   }
@@ -388,27 +375,6 @@ export function mountTraining(root) {
     }
     selected = target
     setMessage('Origen seleccionado. Elige una casilla adyacente.')
-    render()
-  }
-
-  // Recarga manual: +1 a todas las casillas con dueño (máximo 15), como un tick extra.
-  function manualRecharge() {
-    if (result.finished) return
-    const tick = tickNow()
-    const changes = []
-    board.cells.forEach((cell, index) => {
-      if (cell.owner === OWNER.NEUTRAL) return
-      const { row, col } = fromIndex(board, index)
-      const rate = regenRate(board, row, col) // los generadores, +2
-      const current = materializeCell(cell, tick, rate)
-      changes.push({
-        row,
-        col,
-        cell: { ...current, energy: Math.min(MAX_ENERGY, current.energy + rate) },
-      })
-    })
-    board = applyChanges(board, changes)
-    setMessage('Recarga manual: +1 de energía en todos los territorios (+2 en los generadores).')
     render()
   }
 
@@ -532,7 +498,6 @@ export function mountTraining(root) {
     mode = event.target.value
     newGame()
   })
-  rechargeEl.addEventListener('click', manualRecharge)
   restartEl.addEventListener('click', newGame)
   // Ayuda abierta solo si hay sitio: plegada en móvil y en ventanas bajas (para que en
   // ordenador quepa todo sin desplazarse).

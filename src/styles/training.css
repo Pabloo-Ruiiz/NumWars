@@ -1,5 +1,5 @@
 /* Entrenamiento (/entrenamiento): el tablero es el protagonista.
-   - Barra de herramientas compacta: título y semilla | selector de modo | acciones.
+   - Barra de herramientas compacta: selector de modo en el centro y «Reiniciar» a la derecha.
    - Arena: panel «Tú» | columna del tablero | rival o clasificación.
    - La columna del tablero lleva pegados el marcador (franja fina), la barra de dominio, el
      tablero y el estado. Los paneles laterales son estrechos y discretos.
@@ -33,26 +33,8 @@
   gap: var(--space-4);
 }
 
-.arena-head__title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.arena-head__heading {
-  font-size: var(--text-lg);
-  letter-spacing: -0.01em;
-  line-height: 1.1;
-}
-
-.arena-head__meta {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-
-.arena-head__meta code { font-family: inherit; }
+.arena-head__modes { grid-column: 2; }
+.arena-head__actions { grid-column: 3; }
 
 .arena-head__modes {
   width: 440px;
@@ -95,16 +77,6 @@
 }
 
 .btn__icon { width: 15px; height: 15px; flex: none; }
-
-.btn__badge {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgb(251 191 36 / 0.14);
-  color: var(--color-special);
-  font-size: var(--text-xs);
-}
-
-.btn--secondary .btn__icon { color: var(--color-special); }
 
 /* Texto solo para lectores de pantalla dentro de la franja del marcador. */
 .score__detail,
@@ -657,7 +629,6 @@
 @media (min-width: 1024px) and (max-width: 1279px) {
   .game--training { --side: 200px; --arena-gap: var(--space-4); }
   .arena-head__modes { width: 360px; }
-  [data-action='recharge'] .btn__label { display: none; }
   .arena-head__modes .mode-switch__swatch { display: none; }
 }
 
@@ -675,13 +646,11 @@
 @media (max-width: 1023px) {
   .arena-head {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'title actions' 'modes modes';
     gap: var(--space-3);
   }
 
-  .arena-head__title { grid-area: title; }
-  .arena-head__actions { grid-area: actions; }
-  .arena-head__modes { grid-area: modes; width: 100%; }
+  .arena-head__modes { grid-column: 1; width: 100%; }
+  .arena-head__actions { grid-column: 2; }
 
   .arena {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -700,7 +669,6 @@
 @media (max-width: 639px) {
   .game--training { gap: var(--space-3); padding-top: var(--space-3); }
 
-  .arena-head__title { flex-direction: column; gap: 2px; }
   .arena-head__modes .mode-switch__tab { min-height: 44px; padding: 0 var(--space-2); }
   .arena-head__modes .mode-switch__swatch { display: none; }
   .mode-switch__text { flex-direction: column; align-items: center; gap: 0; }
