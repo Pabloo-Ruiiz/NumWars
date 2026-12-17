@@ -12,16 +12,19 @@
   /* Ancho de cada panel lateral; el tablero se queda con el resto del ancho. */
   --side: 232px;
   --arena-gap: var(--space-5);
+  /* Lado del tablero: lo que deje libre la altura de la ventana, sin pasar del ancho disponible. */
+  --board: clamp(
+    320px,
+    min(
+      100svh - var(--arena-chrome),
+      100vw - 2 * var(--page-margin) - 2 * var(--side) - 2 * var(--arena-gap) - 20px
+    ),
+    780px
+  );
   max-width: 1320px;
   gap: var(--space-4);
   padding-top: var(--space-4);
   padding-bottom: var(--space-4);
-}
-
-/* El logo de fondo, casi imperceptible: no compite con el tablero. */
-.game--arena .page-backdrop {
-  opacity: 0.035;
-  animation: none;
 }
 
 /* ---- Barra de herramientas ------------------------------------------------------------ */
@@ -115,15 +118,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  /* Lado del tablero: lo que deje libre la altura de la ventana, sin pasar del ancho disponible. */
-  width: clamp(
-    320px,
-    min(
-      100svh - var(--arena-chrome),
-      100vw - 2 * var(--page-margin) - 2 * var(--side) - 2 * var(--arena-gap) - 20px
-    ),
-    780px
-  );
+  width: var(--board);
 }
 
 
@@ -622,18 +617,35 @@
 /* La misma arena que el entrenamiento: tablero en el centro, marcador pegado encima y una
    tarjeta idéntica por jugador a los lados (1 + 1 en duelo, 2 + 2 en todos contra todos). */
 
-/* Logo de NumWars grande y centrado detrás del tablero: asoma alrededor sin tapar nada. */
-.game--live .page-backdrop {
-  background:
-    radial-gradient(ellipse at 50% 54%, transparent 0 34%, var(--color-bg) 76%),
-    url('/favicon.svg') 50% 54% / min(98vmin, 1000px) no-repeat;
-  opacity: 0.11;
-  filter: saturate(1.25) drop-shadow(0 0 48px rgb(59 130 246 / 0.55));
+/* Logo de NumWars grande en la esquina inferior derecha (partida y entrenamiento), con un
+   halo azul: se ve bien sin ponerse detrás del tablero, que sigue siendo lo que más destaca. */
+.game--arena .page-backdrop {
+  background: url('/favicon.svg') right calc(-1 * min(6vmin, 60px)) bottom calc(-1 * min(8vmin, 80px)) / min(54vmin, 560px) no-repeat;
+  opacity: 0.24;
+  filter: drop-shadow(0 0 42px rgb(59 130 246 / 0.55));
   animation: live-backdrop-in 1200ms var(--ease-out) both;
 }
 
 @keyframes live-backdrop-in {
-  from { opacity: 0; transform: scale(0.97); }
+  from { opacity: 0; transform: translate(3%, 3%) scale(0.96); }
+}
+
+/* El tablero manda: halo azul y borde más vivo que el de cualquier otro elemento; los
+   paneles laterales, más apagados y opacos (el logo no se ve a través). */
+.game--arena .board {
+  border-color: #46628a;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px rgb(0 0 0 / 0.45),
+    0 0 0 1px rgb(96 165 250 / 0.18),
+    0 0 0 6px rgb(59 130 246 / 0.07),
+    0 0 90px -18px rgb(59 130 246 / 0.5),
+    0 36px 72px -28px rgb(0 0 0 / 0.95);
+}
+
+.game--arena .arena-panel:not(.is-me) {
+  border-color: rgb(38 54 75 / 0.6);
+  background: rgb(13 22 36 / 0.88);
 }
 
 /* Cabecera: modalidad en el centro y estado de la conexión a la derecha (altura fija). */
@@ -747,7 +759,7 @@
 
 .player-card.is-me {
   border-color: color-mix(in srgb, var(--faction) 55%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--faction) 13%, rgb(13 22 36 / 0.75)), rgb(13 22 36 / 0.75) 65%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--faction) 13%, rgb(13 22 36 / 0.9)), rgb(13 22 36 / 0.9) 65%);
   box-shadow: 0 18px 40px -26px color-mix(in srgb, var(--faction) 80%, transparent);
 }
 
@@ -850,7 +862,7 @@
 @keyframes result-rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .game--live .page-backdrop,
+  .game--arena .page-backdrop,
   .player-card,
   .game--live .result,
   .game--live .result__card,
@@ -867,6 +879,7 @@
 /* Ordenador estrecho: paneles más finos para que el tablero no pierda tamaño. */
 @media (min-width: 1024px) and (max-width: 1279px) {
   .game--arena { --side: 200px; --arena-gap: var(--space-4); }
+  .match-mode__swatch { display: none; }
   .arena-head__modes { width: 360px; }
   .arena-head__modes .mode-switch__swatch { display: none; }
 }
@@ -948,6 +961,25 @@
 /* Ordenador: cada columna ocupa exactamente la altura del tablero; las tarjetas se alinean
    con su borde superior y la ayuda y la leyenda, con el inferior. */
 @media (min-width: 1024px) {
+  /* Sin fila propia para la cabecera: la modalidad y la conexión van a los lados del
+     marcador, encima de cada columna. Toda esa altura es para el tablero. */
+  .game--arena { --arena-chrome: 216px; gap: 0; }
+  .game--arena .arena-head {
+    position: relative;
+    z-index: 1;
+    width: min(100%, var(--board) + 2 * var(--side) + 2 * var(--arena-gap));
+    height: 54px;
+    min-height: 0;
+    margin: 0 auto -54px;
+    pointer-events: none;
+  }
+  .game--arena .arena-head > * { pointer-events: auto; }
+  .match-mode { grid-column: 1; justify-self: start; max-width: var(--side); min-height: 32px; overflow: hidden; }
+  /* Entrenamiento: el selector de modo ocupa el ancho de la columna izquierda. */
+  .game--arena .arena-head__modes { grid-column: 1; width: var(--side); grid-template-columns: auto minmax(0, 1fr); gap: 2px; }
+  .arena-head__modes .mode-switch__swatch,
+  .arena-head__modes .mode-switch__meta { display: none; }
+  .arena-head__modes .mode-switch__tab { padding: 0 var(--space-2); letter-spacing: -0.005em; }
   .game--live .arena { align-items: stretch; }
   .arena-col {
     margin-top: 62px;
@@ -961,6 +993,7 @@
 @media (max-width: 1023px) {
   .match-mode { grid-column: 1; justify-self: start; }
   .live-pill { grid-column: 2; }
+  .game--arena .arena-board { width: min(100%, 760px); }
 }
 
 /* Móvil: las dos columnas siguen una al lado de la otra (simetría también aquí). */
@@ -987,4 +1020,10 @@
 
 @media (max-width: 399px) {
   .match-mode__meta { display: none; }
+}
+
+/* Ventanas bajas: el mismo cálculo con menos margen (va al final para ganar a la regla de
+   ordenador de arriba). */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .game--arena { --arena-chrome: 200px; gap: 0; }
 }
