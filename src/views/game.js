@@ -630,9 +630,8 @@ export function mountGame(outlet, { params, navigate }) {
           ${chip(row.color)}
           <span class="result__who">
             <span class="result__name"><span class="result__name-text">${username(row.color)}</span>${row.color === myColor ? '<span class="result__you">Tú</span>' : ''}</span>
-            <span class="result__detail">${LABEL[row.color]}${row.eliminated ? ' · Eliminado' : `<span class="result__extra"> · ${row.territories} terr. · ${row.energy} energía</span>`}</span>
           </span>
-          <span class="result__points tabular">${row.eliminated ? '—' : row.points}<span class="result__unit">pts</span></span>
+          <span class="result__points tabular">${row.eliminated ? '<span class="result__out">Eliminado</span>' : `${row.points}<span class="result__unit">pts</span>`}</span>
         </li>`,
       )
       .join('')
