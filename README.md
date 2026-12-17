@@ -39,8 +39,8 @@ Además hay un **modo entrenamiento** local (`/entrenamiento`), sin servidor y s
 | `/login`, `/registro` | Sin sesión | Inicio de sesión y registro (nombre, correo y contraseña), con los requisitos de cada campo marcados mientras se escribe y un botón para mostrar u ocultar la contraseña |
 | `/` | Con sesión | Página principal: crear sala de cada modo, salas que esperan rival (en tiempo real), tus salas y un ranking resumido |
 | `/ranking` | Con sesión | Ranking global con una pestaña por modo |
-| `/partida/:id` | Con sesión | La partida en línea |
-| `/entrenamiento` | Pública | Entrenamiento local |
+| `/partida/:id` | Con sesión | La partida en línea: tablero en el centro con el marcador y el reloj encima, una tarjeta igual por jugador a cada lado (1 + 1 en duelo, 2 + 2 en todos contra todos) y el estado de la conexión |
+| `/entrenamiento` | Pública | Entrenamiento local contra bots, con la misma disposición que la partida en línea |
 
 El router es propio (History API) y el `rewrite` de `vercel.json` sirve `index.html` en cualquier ruta.
 
@@ -237,7 +237,7 @@ No hay tabla de estadísticas: la vista `ranking` las calcula a partir de `game_
    - Si otro jugador ha cambiado una de las casillas antes, el `PATCH` no afecta a ninguna fila. El cliente deshace la casilla que sí se había escrito (le vuelve a escribir el estado anterior con una versión más alta), avisa al jugador y recupera el estado oficial.
 4. **Movimientos seguidos.** Dos movimientos rápidos sobre la misma casilla encadenan versiones: el segundo no se envía hasta que se confirma el primero y, si el primero falla, se descarta.
 5. **Cambios de los rivales.** Llegan por Realtime y se aplican si su versión es la siguiente. Si se detecta un salto de versión o se pierde la conexión (reconexión automática a 1, 2, 5 y 10 s), se vuelve a descargar el tablero.
-6. **Final.** Cuando el reloj llega a `ends_at` o queda un solo jugador, el cliente cierra la partida (`status=eq.playing` → `finished`), guarda la posición y los puntos de cada jugador y muestra el panel de resultado.
+6. **Final.** Cuando el reloj llega a `ends_at` o queda un solo jugador, el cliente cierra la partida (`status=eq.playing` → `finished`), guarda la posición y los puntos de cada jugador y muestra el resultado en una capa encima del tablero (en móvil, a pantalla completa).
 
 ## Tests
 
@@ -309,8 +309,10 @@ La solución sería mover la validación al servidor: una función de Postgres (
 src/
   game/      lógica pura del juego: board, energy, moves, score, sync y bot (100% de cobertura)
   api/       comunicación con Supabase: config, http, auth, rest, games, realtime y clock (100%)
-  views/     páginas y componentes de la interfaz (sin tests, como permite el enunciado)
-  styles/    CSS: tokens, base, layout, componentes y páginas
+  views/     páginas y componentes de la interfaz (sin tests, como permite el enunciado);
+             arena.js tiene las piezas comunes de la partida y el entrenamiento
+  styles/    CSS: tokens, base, layout, componentes y páginas; arena.css es el diseño
+             compartido de /partida/:id y /entrenamiento
   router.js  router SPA con History API
   main.js    rutas y arranque
 tests/       tests de Vitest (game/, api/ y router)
@@ -322,4 +324,5 @@ docs/        enunciado y propuesta de diseño
 - la propiedad de cada casilla se indica con color, con una marca (B/T/V/R/N) y con texto para los lectores de pantalla;
 - el tablero se recorre con teclado (flechas, Enter/Espacio y Esc) y el foco siempre es visible;
 - los errores y el resultado se anuncian con una región `aria-live`;
-- las animaciones (120-200 ms) se desactivan con `prefers-reduced-motion`.
+- las animaciones son cortas y se desactivan con `prefers-reduced-motion`;
+- la pantalla de juego no se mueve mientras se juega: el mensaje de estado tiene altura fija, el resultado se superpone al tablero y las animaciones no cambian el tamaño ni la posición de nada.
