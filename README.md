@@ -39,8 +39,8 @@ Además hay un **modo entrenamiento** local (`/entrenamiento`), sin servidor y s
 | `/login`, `/registro` | Sin sesión | Inicio de sesión y registro (nombre, correo y contraseña), con los requisitos de cada campo marcados mientras se escribe y un botón para mostrar u ocultar la contraseña |
 | `/` | Con sesión | Página principal: crear sala de cada modo, salas que esperan rival (en tiempo real), tus salas y un ranking resumido |
 | `/ranking` | Con sesión | Ranking global con una pestaña por modo |
-| `/partida/:id` | Con sesión | La partida en línea: tablero en el centro con el marcador y el reloj encima, una tarjeta igual por jugador a cada lado (1 + 1 en duelo, 2 + 2 en todos contra todos) y el estado de la conexión |
-| `/entrenamiento` | Pública | Entrenamiento local contra bots, con la misma disposición que la partida en línea |
+| `/partida/:id` | Con sesión | La partida en línea: el tablero es el protagonista (en ordenador ocupa toda la altura libre de la ventana, sin desplazarse) con el marcador y el reloj encima, una tarjeta igual por jugador a cada lado (1 + 1 en duelo, 2 + 2 en todos contra todos), la modalidad y el estado de la conexión a los lados del marcador y el logo de NumWars de fondo en la esquina inferior derecha |
+| `/entrenamiento` | Pública | Entrenamiento local contra bots, con la misma disposición que la partida en línea: tablero grande en el centro, selector de modo y «Reiniciar» a los lados del marcador y el logo abajo a la derecha |
 
 El router es propio (History API) y el `rewrite` de `vercel.json` sirve `index.html` en cualquier ruta.
 
