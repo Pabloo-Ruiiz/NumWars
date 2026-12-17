@@ -18,8 +18,9 @@ import {
 import { cellEnergy, currentTick, materializeCell, regenRate } from '../game/energy.js'
 import { isAdjacent, validateMove, playMove } from '../game/moves.js'
 import { calculateScore, rankPlayers, determineWinner } from '../game/score.js'
-import { buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
+import { BOLT_SVG, buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
 import '../styles/game.css'
+import '../styles/training.css'
 
 const PLAYER = OWNER.BLUE
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]]
@@ -32,6 +33,28 @@ const LABEL = {
 }
 // Inicial de cada facción en la casilla (sección 7): la propiedad no depende solo del color.
 const MARK = { blue: 'B', purple: 'V', orange: 'T', pink: 'R', neutral: 'N' }
+const URGENT_SECONDS = 10 // últimos segundos: el reloj se pone en rojo
+
+// Iconos de los botones (SVG propios, trazo de 2 px).
+const ICON_RESTART =
+  '<svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const ICON_RECHARGE =
+  '<svg class="btn__icon" viewBox="26 24 12 16" aria-hidden="true" focusable="false"><path d="M34.2 24.5 26.8 33.4h4.6l-1.6 6.1 7.4-8.9h-4.6z" fill="currentColor"/></svg>'
+
+const chip = (player) =>
+  `<span class="faction-chip faction-chip--${player}" aria-hidden="true">${MARK[player]}</span>`
+
+// Fila de estadística con un medidor opcional (fracción entre 0 y 1).
+const statRow = (key, term, meter = false) => `
+  <div class="stat stat--${key}">
+    <dt>${term}</dt>
+    <dd>
+      <span class="stat__value tabular" data-stat="${key}">0</span>
+      ${meter ? `<span class="stat__of tabular" data-of="${key}"></span><span class="meter" aria-hidden="true"><span class="meter__fill" data-meter="${key}"></span></span>` : ''}
+    </dd>
+  </div>`
+
+const statBlock = () => statRow('points', 'Puntos') + statRow('energy', 'Energía', true) + statRow('territories', 'Territorios', true)
 
 /**
  * Monta la página de entrenamiento dentro de `root`.
@@ -39,66 +62,94 @@ const MARK = { blue: 'B', purple: 'V', orange: 'T', pink: 'R', neutral: 'N' }
  */
 export function mountTraining(root) {
   root.innerHTML = `
-    <div class="game">
-      <header class="topbar">
-        <h1 class="topbar__heading">Entrenamiento local</h1>
-        <label class="topbar__mode">
-          <span class="visually-hidden">Modo de juego</span>
-          <select class="select" data-mode>
-            <option value="${MODE.DUEL}">Duelo · 1 rival · 7 × 7</option>
-            <option value="${MODE.FFA}">Todos contra todos · 3 rivales · 9 × 9</option>
-          </select>
-        </label>
+    <section class="game game--training has-backdrop">
+      <div class="page-backdrop" aria-hidden="true"></div>
+
+      <header class="arena-head">
+        <div class="arena-head__title">
+          <h1 class="arena-head__heading">Entrenamiento</h1>
+          <p class="arena-head__meta">Semilla <code class="tabular" data-seed></code></p>
+        </div>
+        <fieldset class="mode-switch arena-head__modes" data-mode>
+          <legend class="visually-hidden">Modo de juego</legend>
+          <label class="mode-switch__tab mode-switch__tab--duel">
+            <input class="visually-hidden" type="radio" name="training-mode" value="${MODE.DUEL}" checked />
+            <span class="mode-switch__swatch" aria-hidden="true"><i></i><i></i></span>
+            <span class="mode-switch__text">Duelo <span class="mode-switch__meta">1 rival · 7 × 7</span></span>
+          </label>
+          <label class="mode-switch__tab mode-switch__tab--ffa">
+            <input class="visually-hidden" type="radio" name="training-mode" value="${MODE.FFA}" />
+            <span class="mode-switch__swatch" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="mode-switch__text">Todos contra todos <span class="mode-switch__meta">3 rivales · 9 × 9</span></span>
+          </label>
+        </fieldset>
+        <div class="arena-head__actions">
+          <button type="button" class="btn btn--secondary" data-action="recharge">
+            ${ICON_RECHARGE}Recarga manual <span class="btn__badge tabular">+1</span>
+          </button>
+          <button type="button" class="btn btn--primary" data-action="restart" aria-label="Reiniciar con nueva semilla">
+            ${ICON_RESTART}Reiniciar
+          </button>
+        </div>
       </header>
 
-      <section class="scoreboard" data-scoreboard aria-label="Marcadores"></section>
+      <section class="hud" aria-label="Marcadores">
+        <div class="hud__scores" data-scoreboard></div>
+        <div class="territory-bar" data-territory aria-hidden="true"></div>
+      </section>
 
-      <div class="game__layout">
-        <aside class="card panel" aria-labelledby="panel-me-title">
-          <h2 class="card__title" id="panel-me-title">Tú</h2>
-          <dl class="stats" data-me></dl>
+      <div class="arena">
+        <aside class="arena-panel arena-panel--me" aria-labelledby="panel-me-title">
+          <header class="arena-panel__head">
+            ${chip(PLAYER)}
+            <h2 class="arena-panel__title" id="panel-me-title">Tú <span class="arena-panel__sub">${LABEL[PLAYER]}</span></h2>
+          </header>
+          <dl class="stat-list" data-me>${statBlock()}</dl>
           <details class="help-box" data-help>
-            <summary class="panel__subtitle">Ayuda</summary>
-          <ul class="help">
-            <li>Selecciona una casilla tuya y después una adyacente.</li>
-            <li>Si es tuya, la refuerzas; si no, la atacas.</li>
-            <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
-            <li><span aria-hidden="true">⚡</span> Los generadores recuperan 2 en vez de 1 si son tuyos.</li>
-            <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
-          </ul>
+            <summary>Cómo se juega</summary>
+            <ul class="help">
+              <li>Selecciona una casilla tuya y después una adyacente.</li>
+              <li>Si es tuya, la refuerzas; si no, la atacas.</li>
+              <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
+              <li>${BOLT_SVG} Los generadores recuperan 2 en vez de 1 si son tuyos.</li>
+              <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
+            </ul>
           </details>
-          <div class="panel__actions">
-            <button type="button" class="btn btn--primary btn--block" data-action="restart">
-              Reiniciar con nueva semilla
-            </button>
-            <button type="button" class="btn btn--secondary btn--block" data-action="recharge">
-              Recarga manual (+1)
-            </button>
-          </div>
-          <p class="panel__seed muted">Semilla: <code data-seed></code></p>
         </aside>
 
-        <div class="board-wrap">
-          <div class="board" role="grid" aria-label="Tablero"></div>
+        <div class="arena-board">
+          <div class="board-wrap">
+            <div class="board" role="grid" aria-label="Tablero"></div>
+          </div>
+          <p class="arena-status" data-message role="status" aria-live="polite" aria-atomic="true"></p>
         </div>
 
-        <aside class="card panel" aria-labelledby="panel-side-title">
-          <h2 class="card__title" id="panel-side-title" data-side-title></h2>
-          <div data-side></div>
+        <aside class="arena-panel arena-panel--side" aria-labelledby="panel-side-title">
+          <header class="arena-panel__head" data-side-head></header>
+          <div class="arena-panel__body" data-side></div>
+          <section class="legend" aria-labelledby="legend-title">
+            <h3 class="legend__title" id="legend-title">Leyenda</h3>
+            <ul class="legend__list">
+              <li><span class="legend__swatch legend__swatch--mine" aria-hidden="true"></span>Tu territorio</li>
+              <li><span class="legend__swatch legend__swatch--enemy" aria-hidden="true"></span>Territorio rival</li>
+              <li><span class="legend__swatch legend__swatch--neutral" aria-hidden="true"></span>Neutral</li>
+              <li><span class="legend__swatch legend__swatch--generator" aria-hidden="true">${BOLT_SVG}</span>Generador</li>
+              <li><span class="legend__swatch legend__swatch--target" aria-hidden="true"></span>Destino válido</li>
+            </ul>
+          </section>
         </aside>
       </div>
-
-      <p class="game__status" data-message role="status" aria-live="polite" aria-atomic="true"></p>
-    </div>
+    </section>
   `
 
   const $ = (selector) => root.querySelector(selector)
   const boardEl = $('.board')
   const scoreboardEl = $('[data-scoreboard]')
+  const territoryEl = $('[data-territory]')
   const messageEl = $('[data-message]')
   const seedEl = $('[data-seed]')
   const meEl = $('[data-me]')
-  const sideTitleEl = $('[data-side-title]')
+  const sideHeadEl = $('[data-side-head]')
   const sideEl = $('[data-side]')
   const modeEl = $('[data-mode]')
   const restartEl = $('[data-action="restart"]')
@@ -115,6 +166,8 @@ export function mountTraining(root) {
   let previousPoints = {} // { jugador: puntos }
   let movedFrom = -1 // origen del último movimiento (pierde energía, pero no es desgaste)
   let timerEl = null
+  let clockEl = null
+  let timeBarEl = null
   let shownTime = ''
   let selected = null // { row, col } del origen seleccionado
   let message = ''
@@ -143,25 +196,50 @@ export function mountTraining(root) {
     previousPoints = {}
   }
 
-  // Marcadores: la mitad de los jugadores a cada lado del reloj (blau | temps | taronja).
+  // Marcadores: la mitad de los jugadores a cada lado del reloj (azul | tiempo | naranja).
+  // Debajo, la barra de dominio: el reparto del tablero entre facciones y casillas neutrales.
   function buildScoreboard() {
     const half = Math.ceil(board.players.length / 2)
     const block = (player) => `
-      <div class="scoreboard__player scoreboard__player--${player}" data-player="${player}">
-        <span class="scoreboard__name">${LABEL[player]}</span>
-        <span class="scoreboard__points tabular"><span data-points>0</span> pts</span>
-        <span class="scoreboard__detail muted" data-detail></span>
+      <div class="score score--${player}" data-player="${player}">
+        ${chip(player)}
+        <div class="score__body">
+          <span class="score__name">${LABEL[player]}${player === PLAYER ? ' <span class="score__you">Tú</span>' : ''}</span>
+          <span class="score__detail" data-detail></span>
+        </div>
+        <span class="score__points tabular"><span data-points>0</span><span class="score__unit">pts</span></span>
       </div>`
     scoreboardEl.dataset.players = String(board.players.length)
     scoreboardEl.innerHTML = `
       ${board.players.slice(0, half).map(block).join('')}
-      <div class="scoreboard__clock">
-        <span class="scoreboard__name">Tiempo restante</span>
-        <span class="scoreboard__time tabular" data-timer>00:00</span>
+      <div class="clock" data-clock>
+        <span class="clock__label">Tiempo</span>
+        <span class="clock__time tabular" data-timer>00:00</span>
+        <span class="clock__bar"><span class="clock__fill" data-time-bar></span></span>
       </div>
       ${board.players.slice(half).map(block).join('')}`
+    const order = [...board.players.slice(0, half), OWNER.NEUTRAL, ...board.players.slice(half)]
+    territoryEl.innerHTML = order
+      .map((player) => `<span class="territory-bar__part territory-bar__part--${player}" data-share="${player}"></span>`)
+      .join('')
     timerEl = scoreboardEl.querySelector('[data-timer]')
+    clockEl = scoreboardEl.querySelector('[data-clock]')
+    timeBarEl = scoreboardEl.querySelector('[data-time-bar]')
     shownTime = ''
+  }
+
+  // Cabecera y cuerpo del panel derecho: el rival (duelo) o la clasificación (4 jugadores).
+  function buildSidePanel() {
+    if (board.players.length === 2) {
+      const rival = board.players.find((player) => player !== PLAYER)
+      sideHeadEl.innerHTML = `${chip(rival)}<h2 class="arena-panel__title" id="panel-side-title">Rival <span class="arena-panel__sub">${LABEL[rival]}</span></h2>
+        <span class="arena-panel__badge" data-rival-state></span>`
+      sideEl.innerHTML = `<dl class="stat-list" data-rival>${statBlock()}</dl>`
+      sideEl.parentElement.style.setProperty('--side-faction', `var(--color-${rival})`)
+    } else {
+      sideHeadEl.innerHTML = `<h2 class="arena-panel__title" id="panel-side-title">Clasificación <span class="arena-panel__sub">en directo</span></h2>`
+      sideEl.innerHTML = '<ol class="standings" data-standings></ol>'
+    }
   }
 
   function newGame() {
@@ -174,10 +252,10 @@ export function mountTraining(root) {
     setMessage('Selecciona una casilla propia y una adyacente.')
     result = { finished: false }
     seedEl.textContent = String(seed)
-    sideTitleEl.textContent = board.players.length > 2 ? 'Clasificación' : 'Rival'
     rechargeEl.disabled = false
     buildBoard()
     buildScoreboard()
+    buildSidePanel()
     clearInterval(timerId)
     timerId = setInterval(onTimer, 100)
     updateTimer()
@@ -212,6 +290,10 @@ export function mountTraining(root) {
     if (text !== shownTime) {
       timerEl.textContent = text
       shownTime = text
+      // Barra de tiempo restante (transform: no provoca reflow) y aviso en los últimos segundos.
+      timeBarEl.style.transform = `scaleX(${remaining / (endsAt - startsAt)})`
+      clockEl.classList.toggle('is-urgent', !result.finished && seconds <= URGENT_SECONDS)
+      clockEl.classList.toggle('is-over', result.finished)
     }
   }
 
@@ -241,7 +323,10 @@ export function mountTraining(root) {
         selected = null
         setMessage(describeMove(move), 'success')
         checkEnd()
-        return render()
+        render()
+        // El refuerzo sube la energía (no cambia de dueño): se marca con su propio pulso.
+        if (move.type !== 'conquest' && move.type !== 'wear') pulse(cellEls[row * board.size + col], 'is-boosted')
+        return
       }
       // Otra casilla propia que no es destino: cambiar de origen.
       if (getCell(board, row, col).owner === PLAYER && !isAdjacent(selected, target)) {
@@ -311,6 +396,7 @@ export function mountTraining(root) {
         target,
         disabled: result.finished,
         generator: isGenerator(board, row, col),
+        mine: cell.owner === PLAYER,
       })
       // Conquista o desgaste (los rivales no se mueven: cualquier bajada que no sea mi origen
       // es un ataque mío).
@@ -326,51 +412,65 @@ export function mountTraining(root) {
       const { territories, points } = scores[player]
       const el = scoreboardEl.querySelector(`[data-player="${player}"]`)
       el.querySelector('[data-points]').textContent = String(points)
-      bumpScore(el.querySelector('.scoreboard__points'), previousPoints[player], points)
+      bumpScore(el.querySelector('.score__points'), previousPoints[player], points)
       previousPoints[player] = points
       el.querySelector('[data-detail]').textContent =
-        territories === 0 ? 'eliminado' : `${territories} ${territories === 1 ? 'territorio' : 'territorios'}`
+        territories === 0 ? 'Eliminado' : `${territories} ${territories === 1 ? 'territorio' : 'territorios'}`
       el.classList.toggle('is-eliminated', territories === 0)
+    }
+    // Barra de dominio: cada parte crece según sus casillas (las neutrales, en el centro).
+    const total = board.cells.length
+    const owned = board.players.reduce((sum, player) => sum + scores[player].territories, 0)
+    for (const part of territoryEl.children) {
+      const player = part.dataset.share
+      const count = player === OWNER.NEUTRAL ? total - owned : scores[player].territories
+      part.style.flexGrow = String(count)
     }
   }
 
-  const statsList = (items) =>
-    items.map(([term, value]) => `<div><dt>${term}</dt><dd class="tabular">${value}</dd></div>`).join('')
+  // Rellena un bloque de estadísticas (Puntos, Energía, Territorios) sin recrearlo, para que
+  // los medidores se animen. Energía sobre el máximo posible; territorios sobre el tablero.
+  function fillStats(container, { points, energy, territories }) {
+    const total = board.cells.length
+    const maxEnergy = territories * MAX_ENERGY
+    const values = {
+      points: [points],
+      energy: [energy, `/ ${maxEnergy}`, maxEnergy ? energy / maxEnergy : 0],
+      territories: [territories, `/ ${total}`, territories / total],
+    }
+    for (const [key, [value, of, fraction]] of Object.entries(values)) {
+      container.querySelector(`[data-stat="${key}"]`).textContent = String(value)
+      if (of === undefined) continue
+      container.querySelector(`[data-of="${key}"]`).textContent = of
+      container.querySelector(`[data-meter="${key}"]`).style.transform = `scaleX(${fraction})`
+    }
+  }
 
   function renderPanels(scores) {
-    const me = scores[PLAYER]
-    meEl.innerHTML = statsList([
-      ['Puntos', me.points],
-      ['Energía', me.energy],
-      ['Territorios', me.territories],
-    ])
+    fillStats(meEl, scores[PLAYER])
 
     if (board.players.length === 2) {
       const rival = board.players.find((player) => player !== PLAYER)
-      const { points, energy, territories } = scores[rival]
-      sideEl.innerHTML = `
-        <p class="rival rival--${rival}">${LABEL[rival]}</p>
-        <dl class="stats">${statsList([
-          ['Puntos', points],
-          ['Energía', energy],
-          ['Territorios', territories],
-        ])}</dl>
-        <p class="muted panel__note">Estado: ${territories === 0 ? 'eliminado' : 'estático (no se mueve)'}</p>`
+      fillStats(sideEl.querySelector('[data-rival]'), scores[rival])
+      const state = sideHeadEl.querySelector('[data-rival-state]')
+      state.textContent = scores[rival].territories === 0 ? 'Eliminado' : 'Estático'
+      state.title = scores[rival].territories === 0 ? '' : 'En el entrenamiento los rivales no se mueven'
       return
     }
 
     // Clasificación en directo: supervivientes por puntos y eliminados tachados al final.
     const ranking = result.finished ? result.ranking : rankPlayers(scores)
-    sideEl.innerHTML = `<ol class="ranking">${ranking
+    sideEl.querySelector('[data-standings]').innerHTML = ranking
       .map(
         ({ player, position, points, eliminated }) => `
-          <li class="ranking__row ranking__row--${player}${eliminated ? ' is-eliminated' : ''}">
-            <span class="ranking__pos tabular">${position}.</span>
-            <span class="ranking__name">${LABEL[player]}</span>
-            <span class="ranking__points tabular">${points}</span>
+          <li class="standings__row${player === PLAYER ? ' is-me' : ''}${eliminated ? ' is-eliminated' : ''}">
+            <span class="standings__pos tabular">${position}</span>
+            ${chip(player)}
+            <span class="standings__name">${LABEL[player]}${player === PLAYER ? ' <span class="score__you">Tú</span>' : ''}</span>
+            <span class="standings__points tabular">${eliminated ? 'Eliminado' : `${points}<span class="score__unit">pts</span>`}</span>
           </li>`,
       )
-      .join('')}</ol>`
+      .join('')
   }
 
   function render() {
@@ -385,14 +485,15 @@ export function mountTraining(root) {
     messageEl.dataset.kind = messageKind
   }
 
-  modeEl.addEventListener('change', () => {
-    mode = modeEl.value
+  modeEl.addEventListener('change', (event) => {
+    mode = event.target.value
     newGame()
   })
   rechargeEl.addEventListener('click', manualRecharge)
   restartEl.addEventListener('click', newGame)
-  // Ayuda plegada en móvil (menos de 640 px) y abierta en el resto.
-  $('[data-help]').open = !matchMedia('(max-width: 639px)').matches
+  // Ayuda abierta solo si hay sitio: plegada en móvil y en ventanas bajas (para que en
+  // ordenador quepa todo sin desplazarse).
+  $('[data-help]').open = matchMedia('(min-width: 640px) and (min-height: 860px)').matches
 
   document.addEventListener('keydown', onKeyDown)
 

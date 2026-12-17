@@ -111,3 +111,110 @@
 }
 
 a.btn { text-decoration: none; }
+
+/* Selector de modo (ranking y entrenamiento): dos mitades iguales con los colores de las
+   facciones de cada modo. Sirve con pestañas (aria-selected) o con radios nativos (:checked). */
+.mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  width: min(100%, 560px);
+  margin-top: var(--space-3);
+  padding: var(--space-1);
+  background: rgb(11 18 32 / 0.7);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.mode-switch__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color var(--duration-base) var(--ease),
+    background-color var(--duration-base) var(--ease),
+    border-color var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease);
+}
+
+.mode-switch__tab:hover { color: var(--color-text); }
+
+.mode-switch__tab[aria-selected='true'],
+.mode-switch__tab:has(:checked) {
+  background: #1a2a40;
+  border-color: #34485f;
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+}
+
+/* Barra inferior con los colores del modo seleccionado */
+.mode-switch__tab::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    opacity var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.mode-switch__tab--duel::after {
+  background: linear-gradient(90deg, var(--color-blue) 0 50%, var(--color-orange) 50% 100%);
+}
+
+.mode-switch__tab--ffa::after {
+  background: linear-gradient(
+    90deg,
+    var(--color-blue) 0 25%,
+    var(--color-purple) 25% 50%,
+    var(--color-orange) 50% 75%,
+    var(--color-pink) 75% 100%
+  );
+}
+
+.mode-switch__tab[aria-selected='true']::after,
+.mode-switch__tab:has(:checked)::after { opacity: 1; transform: scaleX(1); }
+
+/* Muestra de color del modo: las facciones que juegan */
+.mode-switch__swatch { display: inline-flex; gap: 3px; }
+
+.mode-switch__swatch i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  opacity: 0.55;
+  transition: opacity var(--duration-base) var(--ease);
+}
+
+.mode-switch__tab[aria-selected='true'] .mode-switch__swatch i,
+.mode-switch__tab:has(:checked) .mode-switch__swatch i { opacity: 1; }
+.mode-switch__tab--duel .mode-switch__swatch i:nth-child(1) { background: var(--color-blue); }
+.mode-switch__tab--duel .mode-switch__swatch i:nth-child(2) { background: var(--color-orange); }
+.mode-switch__tab--ffa .mode-switch__swatch i:nth-child(1) { background: var(--color-blue); }
+.mode-switch__tab--ffa .mode-switch__swatch i:nth-child(2) { background: var(--color-purple); }
+.mode-switch__tab--ffa .mode-switch__swatch i:nth-child(3) { background: var(--color-orange); }
+.mode-switch__tab--ffa .mode-switch__swatch i:nth-child(4) { background: var(--color-pink); }
+
+/* Con radios nativos el foco lo recibe el input oculto: el anillo se dibuja en la pestaña. */
+.mode-switch__tab:has(:focus-visible) {
+  outline: 3px solid var(--color-special);
+  outline-offset: 2px;
+}
+
+fieldset.mode-switch { min-width: 0; margin-inline: 0; }

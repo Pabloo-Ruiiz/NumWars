@@ -83,8 +83,8 @@ function statusBlock(kind, text, { retry = false } = {}) {
 export function mountLobby(outlet, { navigate }) {
   const user = auth.getUser()
   outlet.innerHTML = `
-    <section class="page lobby">
-      <div class="lobby__backdrop" aria-hidden="true"></div>
+    <section class="page lobby has-backdrop">
+      <div class="page-backdrop" aria-hidden="true"></div>
 
       <header class="lobby__hero">
         <h1 class="lobby__title">Juega ahora</h1>

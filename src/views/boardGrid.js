@@ -8,6 +8,11 @@
 
 const STEPS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
 
+// Rayo del logo (public/favicon.svg) para marcar los generadores: icono dibujado, no un emoji.
+export const BOLT_SVG =
+  '<svg class="bolt" viewBox="26 24 12 16" aria-hidden="true" focusable="false">' +
+  '<path d="M34.2 24.5 26.8 33.4h4.6l-1.6 6.1 7.4-8.9h-4.6z" fill="currentColor"/></svg>'
+
 export function buildBoardGrid(boardEl, size, onActivate) {
   boardEl.replaceChildren()
   boardEl.setAttribute('role', 'grid')
@@ -79,11 +84,20 @@ export function buildBoardGrid(boardEl, size, onActivate) {
 
 // Estado visual y accesible de una casilla. La propiedad nunca depende solo del color:
 // hay color de fondo, una marca (B, T, V, R o N) y el nombre del propietario en aria-label.
-// Un generador lleva el icono ⚡ y la palabra «generador» en aria-label.
-export function paintCell(el, { row, col, owner, energy, mark, label, selected, target, disabled, generator = false }) {
+// Un generador lleva el icono del rayo y la palabra «generador» en aria-label.
+// `mine` (opcional) distingue las casillas propias de las enemigas: las enemigas llevan un
+// rayado, así que tampoco dependen solo del color. Si no se indica, no se marca ninguna.
+export function paintCell(
+  el,
+  { row, col, owner, energy, mark, label, selected, target, disabled, generator = false, mine },
+) {
   el.querySelector('.cell__mark').textContent = mark
-  el.querySelector('.cell__special').textContent = generator ? '⚡' : ''
-  el.classList.toggle('is-generator', generator)
+  if (el.classList.contains('is-generator') !== generator) {
+    el.querySelector('.cell__special').innerHTML = generator ? BOLT_SVG : ''
+    el.classList.toggle('is-generator', generator)
+  }
+  el.classList.toggle('is-mine', mine === true)
+  el.classList.toggle('is-enemy', mine === false && owner !== 'neutral')
   el.querySelector('.cell__value').textContent = String(energy)
   // Solo se cambia la clase del propietario: las clases de animación (is-changed, is-worn)
   // siguen puestas aunque se repinte en mitad de la animación.

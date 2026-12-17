@@ -133,6 +133,31 @@
   gap: var(--space-4);
 }
 
+/* Fondo con el logo de NumWars (lobby y ranking): grande, centrado y tenue. Fijo respecto
+   a la ventana para que siga centrado al hacer scroll; un degradado radial lo funde con el
+   fondo hacia los bordes para que el contenido se lea bien. */
+.has-backdrop {
+  position: relative;
+  isolation: isolate;
+}
+
+.page-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, transparent 0 22%, var(--color-bg) 72%),
+    url('/favicon.svg') 50% 42% / min(78vmin, 760px) no-repeat;
+  opacity: 0.09;
+  animation: backdrop-in 900ms var(--ease-out) both;
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 0.09; transform: scale(1); }
+}
+
 .page__notice:empty { display: none; }
 .page__note { font-size: var(--text-sm); }
 

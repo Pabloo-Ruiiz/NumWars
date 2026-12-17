@@ -27,7 +27,7 @@ import {
   viewBoard,
 } from '../game/sync.js'
 import { escapeHtml } from './dom.js'
-import { buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
+import { BOLT_SVG, buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
 import '../styles/game.css'
 
 const LOOP_MS = 200
@@ -70,7 +70,7 @@ export function mountGame(outlet, { params, navigate }) {
             <li>Selecciona una casilla tuya y después una adyacente.</li>
             <li>Si es tuya, la refuerzas; si no, la atacas.</li>
             <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
-            <li><span aria-hidden="true">⚡</span> Los generadores recuperan 2 en vez de 1 si son tuyos.</li>
+            <li>${BOLT_SVG} Los generadores recuperan 2 en vez de 1 si son tuyos.</li>
             <li>Flechas para moverte por el tablero, <kbd>Enter</kbd> para elegir y <kbd>Esc</kbd> para cancelar.</li>
           </ul>
           </details>
@@ -657,6 +657,7 @@ export function mountGame(outlet, { params, navigate }) {
         target: isTarget,
         disabled: !playable,
         generator: isGenerator(board, row, col),
+        mine: cell.owner === myColor,
       })
       // Una bajada de energía es desgaste si la he causado yo o si la casilla es neutral o mía
       // (y no es el origen de mi movimiento): los rivales solo bajan sus casillas moviendo.

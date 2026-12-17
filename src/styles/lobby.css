@@ -2,32 +2,9 @@
    disponibles y ranking en dos columnas iguales. El logo de NumWars hace de fondo. */
 
 .lobby {
-  position: relative;
-  isolation: isolate;
   gap: var(--space-6);
   padding-top: var(--space-7);
   padding-bottom: var(--space-7);
-}
-
-/* ---- Fondo: el logo grande, centrado y tenue ------------------------------------- */
-
-/* Fijo respecto a la ventana para que quede centrado aunque la página haga scroll. Se
-   oscurece hacia los bordes con un degradado radial para que el contenido se lea bien. */
-.lobby__backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 42%, transparent 0 22%, var(--color-bg) 72%),
-    url('/favicon.svg') 50% 42% / min(78vmin, 760px) no-repeat;
-  opacity: 0.09;
-  animation: backdrop-in 900ms var(--ease-out) both;
-}
-
-@keyframes backdrop-in {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 0.09; transform: scale(1); }
 }
 
 /* ---- Portada ------------------------------------------------------------------------ */

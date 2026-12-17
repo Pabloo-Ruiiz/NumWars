@@ -165,19 +165,20 @@ kbd {
   gap: var(--space-2);
   align-items: baseline;
   padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--faction);
-  border-radius: 4px;
-  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgb(11 18 32 / 0.6);
+  box-shadow: inset 1px 0 0 var(--faction);
 }
 
-.ranking__name { font-weight: 600; }
+.ranking__name { font-weight: 600; color: var(--faction); }
 
 .ranking__row.is-eliminated {
   opacity: 0.5;
   text-decoration: line-through;
 }
 
-/* Tablero: casillas cuadradas y homogéneas */
+/* Tablero: casillas cuadradas y homogéneas sobre una bandeja hundida */
 .board-wrap {
   width: 100%;
   max-width: 640px;
@@ -190,15 +191,27 @@ kbd {
   grid-template-columns: repeat(var(--size, 7), minmax(0, 1fr));
   gap: var(--board-gap, 6px);
   padding: var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgb(59 130 246 / 0.07), transparent 60%),
+    #0d1626;
+  border: 1px solid #2a3b52;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    inset 0 0 0 1px rgb(0 0 0 / 0.35),
+    0 24px 48px -28px rgb(0 0 0 / 0.9);
 }
 
 /* Filas ARIA del tablero (role="row"): no generan caja, las casillas siguen en el grid. */
 .board__row { display: contents; }
 
+/* Cada casilla compone su sombra con capas: anillo (selección), generador y relieve. */
 .cell {
+  --cell-bg: #1c2a3d;
+  --cell-top: #23344a;
+  --ring: 0 0 #0000;
+  --gen: 0 0 #0000;
+  --bevel: inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 -2px 0 rgb(0 0 0 / 0.28);
   position: relative;
   aspect-ratio: 1;
   display: grid;
@@ -206,67 +219,93 @@ kbd {
   padding: 0;
   border: 0;
   border-radius: var(--radius-cell);
-  background: var(--color-neutral);
+  background: linear-gradient(180deg, var(--cell-top), var(--cell-bg));
   color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: 700;
   /* El número escala con el ancho del tablero y el número de columnas. */
   font-size: calc(100cqi / var(--size, 7) * 0.36);
   cursor: pointer;
   touch-action: manipulation;
+  box-shadow: var(--ring), var(--gen), var(--bevel);
   transition:
-    background-color var(--duration-base) var(--ease),
-    box-shadow var(--duration-fast) var(--ease);
+    transform var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease),
+    filter var(--duration-fast) var(--ease);
 }
 
-.cell__value { line-height: 1; }
+.cell__value { position: relative; line-height: 1; }
 
 .cell__mark {
   position: absolute;
   top: 0.3em;
   left: 0.4em;
-  font-size: 0.42em;
-  font-weight: 600;
-  opacity: 0.75;
+  font-family: var(--font-ui);
+  font-size: 0.4em;
+  font-weight: 700;
+  opacity: 0.7;
 }
 
-/* Generador (sección 6): icono ⚡ arriba a la derecha y borde ámbar por dentro. No depende
-   solo del color: también lo dice el icono y el aria-label («generador»). */
+/* Generador (sección 6): rayo arriba a la derecha y anillo ámbar por dentro. No depende solo
+   del color: también lo dicen el icono y el aria-label («generador»). */
 .cell__special {
   position: absolute;
-  top: 0.2em;
-  right: 0.3em;
-  font-size: 0.5em;
-  line-height: 1;
+  top: 0.22em;
+  right: 0.26em;
+  display: flex;
   color: var(--color-special);
 }
 
-.cell.is-generator { box-shadow: inset 0 0 0 2px var(--color-special); }
+.bolt { display: inline-block; width: 0.5em; height: 0.66em; vertical-align: -0.08em; }
+.cell__special .bolt { width: 0.42em; height: 0.56em; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5)); }
 
-.cell--neutral { color: var(--color-text-muted); }
-.cell--neutral .cell__mark { opacity: 0.7; }
-.cell--blue { background: var(--color-blue-cell); color: #fff; }
-.cell--orange { background: var(--color-orange-cell); color: #fff; }
-.cell--purple { background: var(--color-purple-cell); color: #fff; }
-.cell--pink { background: var(--color-pink-cell); color: #fff; }
+.cell.is-generator { --gen: inset 0 0 0 2px rgb(251 191 36 / 0.85); }
+.cell--neutral.is-generator {
+  background:
+    radial-gradient(circle at 50% 50%, rgb(251 191 36 / 0.16), transparent 70%),
+    linear-gradient(180deg, var(--cell-top), var(--cell-bg));
+}
 
-.cell:not(.is-generator):hover:not([aria-disabled='true']) { box-shadow: inset 0 0 0 2px var(--color-text-muted); }
+/* Neutrales hundidas y apagadas; facciones con volumen y texto blanco. */
+.cell--neutral { color: #8ea0b8; --bevel: inset 0 2px 4px rgb(0 0 0 / 0.25), inset 0 -1px 0 rgb(255 255 255 / 0.03); }
+.cell--blue { --cell-top: #2f6bf2; --cell-bg: var(--color-blue-cell); --tint: var(--color-blue); color: #fff; }
+.cell--orange { --cell-top: #e0581c; --cell-bg: var(--color-orange-cell); --tint: var(--color-orange); color: #fff; }
+.cell--purple { --cell-top: #8445ec; --cell-bg: var(--color-purple-cell); --tint: var(--color-purple); color: #fff; }
+.cell--pink { --cell-top: #d92a79; --cell-bg: var(--color-pink-cell); --tint: var(--color-pink); color: #fff; }
 
-/* Origen seleccionado: contorno blanco de 3 px */
-.cell.is-selected { box-shadow: 0 0 0 3px var(--color-text); }
-.cell.is-generator.is-selected { box-shadow: 0 0 0 3px var(--color-text), inset 0 0 0 2px var(--color-special); }
+/* Propias: borde claro y un brillo arriba. Enemigas: rayado diagonal (no solo color). */
+.cell.is-mine { --bevel: inset 0 0 0 1px rgb(255 255 255 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.25); }
+.cell.is-enemy {
+  background:
+    repeating-linear-gradient(135deg, rgb(0 0 0 / 0.16) 0 3px, transparent 3px 8px),
+    linear-gradient(180deg, var(--cell-top), var(--cell-bg));
+}
+
+.cell:hover:not([aria-disabled='true']) { filter: brightness(1.14); }
+
+/* Origen seleccionado: anillo blanco, la casilla se eleva y proyecta sombra. */
+.cell.is-selected {
+  --ring: 0 0 0 3px var(--color-text), 0 10px 18px -6px rgb(0 0 0 / 0.8);
+  z-index: 2;
+  transform: translateY(-2px) scale(1.05);
+}
 
 /* Foco de teclado: anillo ámbar separado de la casilla, distinto del origen seleccionado (blanco). */
 .cell:focus-visible {
   outline: 3px solid var(--color-special);
   outline-offset: 2px;
-  z-index: 1;
+  z-index: 3;
 }
 
 .cell.is-target:focus-visible { outline-style: solid; outline-offset: 2px; }
 
-/* Destino válido: contorno verde discontinuo y un punto, no solo color */
+/* Destino válido: contorno verde discontinuo, un velo verde y un punto, no solo color */
 .cell.is-target {
   outline: 2px dashed var(--color-success);
   outline-offset: -2px;
+  background-image:
+    linear-gradient(rgb(52 211 153 / 0.16), rgb(52 211 153 / 0.16)),
+    linear-gradient(180deg, var(--cell-top), var(--cell-bg));
 }
 
 .cell.is-target::after {
@@ -278,19 +317,21 @@ kbd {
   height: 0.28em;
   border-radius: 50%;
   background: var(--color-success);
+  box-shadow: 0 0 0 0.12em rgb(52 211 153 / 0.25);
 }
 
 .cell[aria-disabled='true'] { cursor: default; }
 
-/* Animaciones cortas (120-200 ms). Solo transform, opacity y filter: no mueven el resto del
+/* Animaciones cortas. Solo transform, opacity, filter y sombra: no mueven el resto del
    tablero, no bloquean los clics y prefers-reduced-motion las anula (base.css). */
 
-/* Cambio de propietario: la casilla «entra» con un pulso y un destello. */
-.cell.is-changed { animation: cell-pop var(--duration-base) var(--ease); }
+/* Conquista: la casilla «entra» con un pulso, un destello y una onda de su color. */
+.cell.is-changed { animation: cell-pop 240ms var(--ease-out); }
 
 @keyframes cell-pop {
-  from { transform: scale(0.85); filter: brightness(1.5); }
-  to { transform: scale(1); filter: brightness(1); }
+  0% { transform: scale(0.82); filter: brightness(1.6); box-shadow: 0 0 0 0 var(--tint, #fff), var(--bevel); }
+  60% { box-shadow: 0 0 0 7px rgb(255 255 255 / 0), var(--bevel); }
+  100% { transform: scale(1); filter: brightness(1); box-shadow: var(--ring), var(--gen), var(--bevel); }
 }
 
 /* Desgaste: la casilla resiste, tiembla un poco y se oscurece un instante. */
@@ -303,10 +344,27 @@ kbd {
   100% { transform: translateX(0); filter: brightness(1); }
 }
 
+/* Refuerzo: el número crece y la casilla se ilumina por dentro. */
+.cell.is-boosted { animation: cell-boost 220ms var(--ease-out); }
+.cell.is-boosted .cell__value { animation: value-boost 220ms var(--ease-out); }
+
+@keyframes cell-boost {
+  from { filter: brightness(1.45); }
+  to { filter: brightness(1); }
+}
+
+@keyframes value-boost {
+  from { transform: scale(1.3); }
+  to { transform: scale(1); }
+}
+
 /* Puntuación: pequeño salto, en verde si sube y en rojo si baja. */
-.scoreboard__points { transform-origin: center; }
-.scoreboard__points.is-up { animation: score-up var(--duration-base) var(--ease); }
-.scoreboard__points.is-down { animation: score-down var(--duration-base) var(--ease); }
+.scoreboard__points,
+.score__points { transform-origin: center; }
+.scoreboard__points.is-up,
+.score__points.is-up { animation: score-up var(--duration-base) var(--ease); }
+.scoreboard__points.is-down,
+.score__points.is-down { animation: score-down var(--duration-base) var(--ease); }
 
 @keyframes score-up {
   from { transform: scale(1.12); color: var(--color-success); }
