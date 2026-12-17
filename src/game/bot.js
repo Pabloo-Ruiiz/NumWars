@@ -1,7 +1,9 @@
-// Bot del entrenamiento (nivel experto). Juega con las mismas reglas que una persona: solo
+// Bot del entrenamiento (nivel medio). Juega con las mismas reglas que una persona: solo
 // hace movimientos que playMove() acepta. En cada turno prueba todos sus movimientos legales
 // y elige el que deja el tablero con mejor valoración para él (búsqueda de un paso con una
-// valoración que mira las amenazas del siguiente).
+// valoración que mira las amenazas del siguiente). Para que sea de nivel medio, no siempre
+// acierta: a veces elige otro movimiento que también le mejora la posición, aunque no sea el
+// mejor (BOT_ACCURACY), y mueve a un ritmo parecido al de una persona (BOT_MOVE_MS).
 //
 // Valoración de una casilla con dueño («valor»):
 //   5 por territorio + energía + bonus si es generador + recarga que aún puede ganar.
@@ -16,7 +18,7 @@ import { MAX_ENERGY, OWNER, applyChanges, fromIndex, isGenerator, isInside } fro
 import { TICK_MS, cellEnergy, currentTick, regenRate } from './energy.js'
 import { playMove } from './moves.js'
 
-/** Pesos de la valoración (ajustados para un bot de nivel experto). */
+/** Pesos de la valoración del tablero. */
 export const BOT_WEIGHTS = Object.freeze({
   territory: 5, // lo mismo que vale un territorio en la puntuación
   generator: 6, // un generador recarga el doble: vale más que una casilla normal
@@ -24,8 +26,14 @@ export const BOT_WEIGHTS = Object.freeze({
   threat: 0.8, // probabilidad estimada de perder una casilla amenazada por un rival vecino
 })
 
-/** Cada cuánto mueve un bot experto (ms): más rápido que una persona que piensa. */
-export const BOT_MOVE_MS = 800
+/** Cada cuánto mueve un bot de nivel medio (ms): a un ritmo parecido al de una persona. */
+export const BOT_MOVE_MS = 1500
+
+/**
+ * Probabilidad de elegir el mejor movimiento. El resto de las veces elige al azar entre los
+ * que mejoran su posición (no hace jugadas que le perjudiquen, pero deja pasar ocasiones).
+ */
+export const BOT_ACCURACY = 0.6
 
 /** Mejora mínima para mover: si ningún movimiento mejora la posición, el bot espera. */
 const MIN_GAIN = 1e-6
@@ -109,9 +117,10 @@ export function legalMoves(board, player, clock) {
 
 /**
  * Elige el movimiento de `player` (un bot) en el instante de `clock`.
- * Devuelve { from, to, type, changes } con el mejor movimiento, o null si no puede mover o
- * si ningún movimiento mejora su posición (entonces espera a recargar).
- * `rng` (números en [0, 1)) solo desempata movimientos con la misma valoración.
+ * Devuelve { from, to, type, changes }: con probabilidad BOT_ACCURACY el mejor movimiento y,
+ * si no, uno al azar de los que mejoran su posición. null si no puede mover o si ningún
+ * movimiento mejora su posición (entonces espera a recargar).
+ * `rng` (números en [0, 1)) desempata movimientos iguales y decide cuándo se equivoca.
  */
 export function chooseBotMove(board, player, clock, rng = Math.random) {
   const moves = legalMoves(board, player, clock)
@@ -122,10 +131,14 @@ export function chooseBotMove(board, player, clock, rng = Math.random) {
   const current = evaluateBoard(board, player, tick, ticksLeft)
 
   let best = null
+  const improving = []
   for (const move of moves) {
     const value = evaluateBoard(applyChanges(board, move.changes), player, tick, ticksLeft)
     const ranked = value + rng() * NOISE // el ruido solo ordena; la mejora se mide sin él
     if (!best || ranked > best.ranked) best = { move, value, ranked }
+    if (value - current > MIN_GAIN) improving.push(move)
   }
-  return best.value - current > MIN_GAIN ? best.move : null
+  if (improving.length === 0) return null
+  if (rng() < BOT_ACCURACY) return best.move
+  return improving[Math.floor(rng() * improving.length)]
 }

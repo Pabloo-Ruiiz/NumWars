@@ -1,4 +1,4 @@
-// Página de entrenamiento local: el jugador azul contra bots de nivel experto.
+// Página de entrenamiento local: el jugador azul contra bots de nivel medio.
 // Modo duel (1 rival, 7 × 7) o todos contra todos (3 rivales, 9 × 9).
 // Solo usa la lógica de src/game/; aquí no hay reglas del juego, solo DOM y estado de la vista.
 // Estructura según el mockup de escritorio de la sección 9 de la propuesta.
@@ -35,8 +35,8 @@ const LABEL = {
 // Inicial de cada facción en la casilla (sección 7): la propiedad no depende solo del color.
 const MARK = { blue: 'B', purple: 'V', orange: 'T', pink: 'R', neutral: 'N' }
 const URGENT_SECONDS = 10 // últimos segundos: el reloj se pone en rojo
-const BOT_START_MS = 1500 // margen inicial antes de que los bots empiecen a jugar
-const BOT_JITTER_MS = 250 // variación aleatoria entre turnos de bot (no van al compás)
+const BOT_START_MS = 2500 // margen inicial antes de que los bots empiecen a jugar
+const BOT_JITTER_MS = 400 // variación aleatoria entre turnos de bot (no van al compás)
 
 // Iconos de los botones (SVG propios, trazo de 2 px).
 const ICON_RESTART =
@@ -106,7 +106,7 @@ export function mountTraining(root) {
           <details class="help-box" data-help>
             <summary>Cómo se juega</summary>
             <ul class="help">
-              <li>Juegas contra bots de nivel experto que atacan, defienden y van a por los generadores.</li>
+              <li>Juegas contra bots de nivel medio: atacan, defienden y van a por los generadores, pero a veces se equivocan.</li>
               <li>Selecciona una casilla tuya y después una adyacente.</li>
               <li>Si es tuya, la refuerzas; si no, la atacas.</li>
               <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
@@ -496,8 +496,8 @@ export function mountTraining(root) {
       const rival = board.players.find((player) => player !== PLAYER)
       fillStats(sideEl.querySelector('[data-rival]'), scores[rival])
       const state = sideHeadEl.querySelector('[data-rival-state]')
-      state.textContent = scores[rival].territories === 0 ? 'Eliminado' : 'Bot experto'
-      state.title = scores[rival].territories === 0 ? '' : 'Rival controlado por la máquina (nivel experto)'
+      state.textContent = scores[rival].territories === 0 ? 'Eliminado' : 'Bot medio'
+      state.title = scores[rival].territories === 0 ? '' : 'Rival controlado por la máquina (nivel medio)'
       return
     }
 

@@ -30,7 +30,7 @@ Proyecto de DWEC (2º DAW): frontend en JavaScript Vanilla con Vite y backend en
 
 Las reglas de movimiento son las mismas en los dos modos. La lógica del juego (`src/game/`) no supone ningún tamaño de tablero ni número de jugadores: los saca de la configuración del modo.
 
-Además hay un **modo entrenamiento** local (`/entrenamiento`), sin servidor y sin sesión, contra **bots de nivel experto** y con un botón de recarga manual, para practicar en cualquiera de los dos tableros. Cada bot mueve cada 0,8 s aproximadamente (escalonados entre sí): prueba todos sus movimientos legales y elige el que más mejora su valoración del tablero (territorios, energía, generadores, recarga pendiente y casillas amenazadas por un vecino rival).
+Además hay un **modo entrenamiento** local (`/entrenamiento`), sin servidor y sin sesión, contra **bots de nivel medio** y con un botón de recarga manual, para practicar en cualquiera de los dos tableros. Cada bot mueve cada 1,5 s aproximadamente (escalonados entre sí): prueba todos sus movimientos legales y los valora (territorios, energía, generadores, recarga pendiente y casillas amenazadas por un vecino rival). El 60% de las veces elige el mejor; el resto, uno al azar entre los que también le mejoran la posición, así que nunca hace jugadas que le perjudiquen, pero deja pasar ocasiones.
 
 ## Páginas
 
@@ -241,7 +241,7 @@ No hay tabla de estadísticas: la vista `ranking` las calcula a partir de `game_
 
 ## Tests
 
-Hay **440 tests** con Vitest en 14 archivos. La cobertura de `src/game/` y `src/api/` es del **100%** en sentencias, ramas, funciones y líneas. `vite.config.js` lo exige como umbral: si baja de 100, `npm run coverage` falla. La interfaz (`src/views/`) no se testea, como permite el enunciado.
+Hay **442 tests** con Vitest en 14 archivos. La cobertura de `src/game/` y `src/api/` es del **100%** en sentencias, ramas, funciones y líneas. `vite.config.js` lo exige como umbral: si baja de 100, `npm run coverage` falla. La interfaz (`src/views/`) no se testea, como permite el enunciado.
 
 ### Funciones del juego (`tests/game/`)
 
@@ -256,7 +256,7 @@ Son funciones puras: se testean con datos, sin DOM, sin red y sin relojes reales
 | `energy.test.js` | 22 | Tick actual (antes de empezar, durante, al final y después); recarga con tope de 15; las neutrales no se recargan; `last_tick` nunca retrocede; errores con ticks no válidos; recarga de 2 por tick en los generadores (y 0 si son neutrales) |
 | `moves.test.js` | 65 | Adyacencia (sin diagonales); todos los errores de validación (fuera del tablero, no adyacente, origen ajeno, energía insuficiente, destino lleno, ataque sin efecto, jugador no válido, partida terminada); conquista y desgaste con sus fórmulas exactas, incluidos los límites (ataque = defensa); refuerzo hasta 15; movimientos con la energía recargada por los ticks; el mismo juego en el 9 × 9 con 4 jugadores; ataque, defensa y refuerzo con la energía de un generador |
 | `score.test.js` | 37 | Puntos (territorios × 5 + energía); la secuencia de ejemplo de la propuesta paso a paso; final por tiempo y por eliminación; empates y posiciones compartidas; orden de los eliminados en todos contra todos; puntos de un generador propio |
-| `bot.test.js` | 21 | Valoración del tablero (simetría = 0, las neutrales no cuentan, recarga pendiente con tope, bonus de los generadores, penalización de las casillas amenazadas, peso de los rivales en todos contra todos); movimientos legales en orden y sin los inválidos; el bot va a por el generador, **defiende** reforzando una casilla amenazada, conquista al rival, no mueve si nada mejora, desempata con un azar inyectable y no muta el tablero |
+| `bot.test.js` | 23 | Valoración del tablero (simetría = 0, las neutrales no cuentan, recarga pendiente con tope, bonus de los generadores, penalización de las casillas amenazadas, peso de los rivales en todos contra todos); movimientos legales en orden y sin los inválidos; el bot va a por el generador, **defiende** reforzando una casilla amenazada, conquista al rival, no mueve si nada mejora; nivel medio: cuando falla elige otro movimiento que también mejora (nunca uno que empeore); desempata con un azar inyectable y no muta el tablero |
 | `sync.test.js` | 18 | Movimiento optimista y tablero mostrado; **dos movimientos rápidos seguidos sobre la misma casilla** (versiones encadenadas y dependencia); confirmar y rechazar (vuelta al estado oficial y descarte de los dependientes); cambios remotos aplicados, ignorados (versión vieja o duplicada) o con salto de versión; desfase del reloj con la mediana |
 
 ### Comunicación con el servidor (`tests/api/`)

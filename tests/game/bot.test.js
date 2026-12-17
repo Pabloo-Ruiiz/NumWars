@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createBoard, setCell, applyChanges, getCell, OWNER, MODE } from '../../src/game/board.js'
 import { TICK_MS } from '../../src/game/energy.js'
-import { BOT_WEIGHTS, BOT_MOVE_MS, evaluateBoard, legalMoves, chooseBotMove } from '../../src/game/bot.js'
+import { BOT_WEIGHTS, BOT_MOVE_MS, BOT_ACCURACY, evaluateBoard, legalMoves, chooseBotMove } from '../../src/game/bot.js'
 
 const { BLUE, ORANGE, PURPLE, PINK, NEUTRAL } = OWNER
 
@@ -31,9 +31,10 @@ const at = (row, col) => ({ row, col })
 const zero = () => 0
 
 describe('constantes del bot', () => {
-  it('el territorio vale lo mismo que en la puntuación y el bot mueve cada 800 ms', () => {
+  it('el territorio vale lo mismo que en la puntuación; nivel medio: 1,5 s por movimiento y 60% de acierto', () => {
     expect(BOT_WEIGHTS.territory).toBe(5)
-    expect(BOT_MOVE_MS).toBe(800)
+    expect(BOT_MOVE_MS).toBe(1500)
+    expect(BOT_ACCURACY).toBe(0.6)
     expect(Object.isFrozen(BOT_WEIGHTS)).toBe(true)
   })
 })
@@ -200,12 +201,32 @@ describe('chooseBotMove', () => {
   it('el azar solo desempata: con dos movimientos iguales elige según rng', () => {
     // (1,0) y (0,1) son simétricos respecto al valor: el ruido decide.
     const board = boardWith([[0, 0, BLUE, 10]])
-    const values = [0.9, 0.1]
+    const values = [0.9, 0.1, 0] // ruido de cada movimiento y, al final, acierta (0 < 0,6)
     const first = chooseBotMove(board, BLUE, t(0), () => values.shift())
-    const other = [0.1, 0.9]
+    const other = [0.1, 0.9, 0]
     const second = chooseBotMove(board, BLUE, t(0), () => other.shift())
     expect(first.to).toEqual(at(1, 0))
     expect(second.to).toEqual(at(0, 1))
+  })
+
+  it('cuando falla (rng ≥ BOT_ACCURACY) elige al azar entre los movimientos que mejoran', () => {
+    // Lo mejor es el generador (1,5); al fallar elige el primero de los que mejoran (0,4).
+    const board = boardWith([[1, 4, BLUE, 10]])
+    const best = chooseBotMove(board, BLUE, t(0), zero)
+    const draws = [0, 0, 0, 0, BOT_ACCURACY, 0]
+    const miss = chooseBotMove(board, BLUE, t(0), () => draws.shift() ?? 0)
+    expect(best.to).toEqual(at(1, 5))
+    expect([miss.to, miss.type]).toEqual([at(0, 4), 'conquest'])
+  })
+
+  it('cuando falla tampoco hace movimientos que no mejoran: si solo uno mejora, elige ese', () => {
+    const board = boardWith([
+      [0, 0, BLUE, 3],
+      [0, 1, NEUTRAL, 1],
+      [1, 0, NEUTRAL, 5],
+    ])
+    const miss = chooseBotMove(board, BLUE, t(0), () => 0.99)
+    expect([miss.to, miss.type]).toEqual([at(0, 1), 'conquest'])
   })
 
   it('sin rng usa Math.random y sigue devolviendo un movimiento válido', () => {
