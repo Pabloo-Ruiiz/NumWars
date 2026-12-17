@@ -422,8 +422,10 @@ export function mountTraining(root) {
       const rival = board.players.find((player) => player !== PLAYER)
       fillStats(sideEl.querySelector('[data-rival]'), scores[rival])
       const state = sideHeadEl.querySelector('[data-rival-state]')
-      state.textContent = scores[rival].territories === 0 ? 'Eliminado' : 'Bot medio'
-      state.title = scores[rival].territories === 0 ? '' : 'Rival controlado por la máquina (nivel medio)'
+      // La etiqueta solo aparece cuando el rival queda eliminado.
+      const eliminated = scores[rival].territories === 0
+      state.textContent = eliminated ? 'Eliminado' : ''
+      state.hidden = !eliminated
       return
     }
 
