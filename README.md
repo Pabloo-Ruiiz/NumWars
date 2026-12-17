@@ -36,7 +36,7 @@ Además hay un **modo entrenamiento** local (`/entrenamiento`), sin servidor y s
 
 | Ruta | Acceso | Contenido |
 |---|---|---|
-| `/login`, `/registro` | Sin sesión | Inicio de sesión y registro (nombre, correo y contraseña) |
+| `/login`, `/registro` | Sin sesión | Inicio de sesión y registro (nombre, correo y contraseña), con los requisitos de cada campo marcados mientras se escribe y un botón para mostrar u ocultar la contraseña |
 | `/` | Con sesión | Página principal: crear sala de cada modo, salas que esperan rival (en tiempo real), tus salas y un ranking resumido |
 | `/ranking` | Con sesión | Ranking global con una pestaña por modo |
 | `/partida/:id` | Con sesión | La partida en línea |
