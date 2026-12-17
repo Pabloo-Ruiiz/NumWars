@@ -866,7 +866,10 @@
   .player-card,
   .game--live .result,
   .game--live .result__card,
-  .live-pill__dot { animation: none !important; }
+  .live-pill__dot,
+  .arena-panel--aux .help,
+  .arena-panel--aux .legend__list,
+  .arena-panel--me .help { animation: none !important; }
 }
 
 /* ---- Responsive ----------------------------------------------------------------------- */
@@ -986,7 +989,41 @@
     margin-bottom: calc(var(--text-sm) * 2.8 + var(--space-2));
   }
   .arena-col > .arena-panel { margin-top: 0; }
-  .arena-col > .arena-panel--aux { margin-top: auto; }
+  .arena-col > .arena-panel--aux { margin-top: auto; position: relative; }
+  /* Ayuda y leyenda desplegadas: flotan hacia arriba por encima de la columna en vez de
+     alargarla, así abrirlas o cerrarlas no mueve nada (con 4 jugadores no caben). */
+  .arena-panel--aux > details[open] > .help,
+  .arena-panel--aux > details[open] > .legend__list,
+  .arena-panel--me > .help-box[open] > .help {
+    position: absolute;
+    right: -1px;
+    bottom: calc(100% + var(--space-2));
+    left: -1px;
+    z-index: 6;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid #34485f;
+    border-radius: 12px;
+    background: #111c2d;
+    box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.85);
+    animation: aux-pop 180ms var(--ease-out) both;
+  }
+  .arena-panel--aux > details[open] > .help,
+  .arena-panel--me > .help-box[open] > .help { padding-left: calc(var(--space-4) * 2); }
+
+  /* Entrenamiento: los paneles ocupan la altura del tablero y «Cómo se juega» queda al pie
+     del panel; desplegado flota hacia arriba (no alarga el panel ni crea desplazamiento). */
+  .game--arena:not(.game--live) .arena { align-items: stretch; }
+  .game--arena:not(.game--live) .arena-panel { margin-bottom: calc(var(--text-sm) * 2.8 + var(--space-2)); }
+  .arena-panel--me > .help-box { position: relative; margin-top: auto; }
+  .arena-panel--me > .help-box[open] > .help {
+    right: calc(-1 * var(--space-4) - 1px);
+    left: calc(-1 * var(--space-4) - 1px);
+  }
+}
+
+@keyframes aux-pop {
+  from { opacity: 0; transform: translateY(6px); }
 }
 
 /* Tableta: modalidad a la izquierda y conexión a la derecha; columnas debajo del tablero. */
