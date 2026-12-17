@@ -283,11 +283,12 @@ kbd {
 
 .cell:hover:not([aria-disabled='true']) { filter: brightness(1.14); }
 
-/* Origen seleccionado: anillo blanco, la casilla se eleva y proyecta sombra. */
+/* Origen seleccionado: anillo blanco y la casilla se ilumina. Sin mover ni escalar la casilla,
+   para que seleccionar no haga «saltar» el tablero. */
 .cell.is-selected {
-  --ring: 0 0 0 3px var(--color-text), 0 10px 18px -6px rgb(0 0 0 / 0.8);
+  --ring: 0 0 0 3px var(--color-text), 0 0 0 6px rgb(241 245 249 / 0.18);
   z-index: 2;
-  transform: translateY(-2px) scale(1.05);
+  filter: brightness(1.12);
 }
 
 /* Foco de teclado: anillo ámbar separado de la casilla, distinto del origen seleccionado (blanco). */

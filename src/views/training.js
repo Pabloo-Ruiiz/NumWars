@@ -1,4 +1,4 @@
-// Página de entrenamiento local: el jugador azul contra rivales que no se mueven.
+// Página de entrenamiento local: el jugador azul contra bots de nivel experto.
 // Modo duel (1 rival, 7 × 7) o todos contra todos (3 rivales, 9 × 9).
 // Solo usa la lógica de src/game/; aquí no hay reglas del juego, solo DOM y estado de la vista.
 // Estructura según el mockup de escritorio de la sección 9 de la propuesta.
@@ -18,6 +18,7 @@ import {
 import { cellEnergy, currentTick, materializeCell, regenRate } from '../game/energy.js'
 import { isAdjacent, validateMove, playMove } from '../game/moves.js'
 import { calculateScore, rankPlayers, determineWinner } from '../game/score.js'
+import { BOT_MOVE_MS, chooseBotMove } from '../game/bot.js'
 import { BOLT_SVG, buildBoardGrid, bumpScore, cellAnimation, paintCell, pulse } from './boardGrid.js'
 import '../styles/game.css'
 import '../styles/training.css'
@@ -34,6 +35,8 @@ const LABEL = {
 // Inicial de cada facción en la casilla (sección 7): la propiedad no depende solo del color.
 const MARK = { blue: 'B', purple: 'V', orange: 'T', pink: 'R', neutral: 'N' }
 const URGENT_SECONDS = 10 // últimos segundos: el reloj se pone en rojo
+const BOT_START_MS = 1500 // margen inicial antes de que los bots empiecen a jugar
+const BOT_JITTER_MS = 250 // variación aleatoria entre turnos de bot (no van al compás)
 
 // Iconos de los botones (SVG propios, trazo de 2 px).
 const ICON_RESTART =
@@ -75,28 +78,23 @@ export function mountTraining(root) {
           <label class="mode-switch__tab mode-switch__tab--duel">
             <input class="visually-hidden" type="radio" name="training-mode" value="${MODE.DUEL}" checked />
             <span class="mode-switch__swatch" aria-hidden="true"><i></i><i></i></span>
-            <span class="mode-switch__text">Duelo <span class="mode-switch__meta">1 rival · 7 × 7</span></span>
+            <span class="mode-switch__text">Duelo <span class="mode-switch__meta">7 × 7</span></span>
           </label>
           <label class="mode-switch__tab mode-switch__tab--ffa">
             <input class="visually-hidden" type="radio" name="training-mode" value="${MODE.FFA}" />
             <span class="mode-switch__swatch" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            <span class="mode-switch__text">Todos contra todos <span class="mode-switch__meta">3 rivales · 9 × 9</span></span>
+            <span class="mode-switch__text">Todos contra todos <span class="mode-switch__meta">9 × 9</span></span>
           </label>
         </fieldset>
         <div class="arena-head__actions">
-          <button type="button" class="btn btn--secondary" data-action="recharge">
-            ${ICON_RECHARGE}Recarga manual <span class="btn__badge tabular">+1</span>
+          <button type="button" class="btn btn--secondary btn--tool" data-action="recharge" aria-label="Recarga manual (+1)" title="Recarga manual (+1)">
+            ${ICON_RECHARGE}<span class="btn__label">Recarga manual</span><span class="btn__badge tabular">+1</span>
           </button>
-          <button type="button" class="btn btn--primary" data-action="restart" aria-label="Reiniciar con nueva semilla">
-            ${ICON_RESTART}Reiniciar
+          <button type="button" class="btn btn--primary btn--tool" data-action="restart" aria-label="Reiniciar con nueva semilla" title="Reiniciar con nueva semilla">
+            ${ICON_RESTART}<span class="btn__label">Reiniciar</span>
           </button>
         </div>
       </header>
-
-      <section class="hud" aria-label="Marcadores">
-        <div class="hud__scores" data-scoreboard></div>
-        <div class="territory-bar" data-territory aria-hidden="true"></div>
-      </section>
 
       <div class="arena">
         <aside class="arena-panel arena-panel--me" aria-labelledby="panel-me-title">
@@ -108,6 +106,7 @@ export function mountTraining(root) {
           <details class="help-box" data-help>
             <summary>Cómo se juega</summary>
             <ul class="help">
+              <li>Juegas contra bots de nivel experto que atacan, defienden y van a por los generadores.</li>
               <li>Selecciona una casilla tuya y después una adyacente.</li>
               <li>Si es tuya, la refuerzas; si no, la atacas.</li>
               <li>Cada 3 s tus territorios recuperan 1 de energía (máx. 15).</li>
@@ -118,6 +117,10 @@ export function mountTraining(root) {
         </aside>
 
         <div class="arena-board">
+          <section class="hud" aria-label="Marcadores">
+            <div class="hud__scores" data-scoreboard></div>
+            <div class="territory-bar" data-territory aria-hidden="true"></div>
+          </section>
           <div class="board-wrap">
             <div class="board" role="grid" aria-label="Tablero"></div>
           </div>
@@ -164,7 +167,10 @@ export function mountTraining(root) {
   // Estado pintado en el render anterior, para animar solo lo que cambia.
   let previousCells = [] // [{ owner, energy }]
   let previousPoints = {} // { jugador: puntos }
-  let movedFrom = -1 // origen del último movimiento (pierde energía, pero no es desgaste)
+  let movedFrom = new Set() // orígenes de movimientos (pierden energía, pero no es desgaste)
+  let eliminationOrder = [] // jugadores en el orden en que se quedan sin territorios
+  let nextBotAt = {} // { bot: instante de su próximo movimiento }
+  let rng = Math.random
   let timerEl = null
   let clockEl = null
   let timeBarEl = null
@@ -251,6 +257,16 @@ export function mountTraining(root) {
     selected = null
     setMessage('Selecciona una casilla propia y una adyacente.')
     result = { finished: false }
+    eliminationOrder = []
+    movedFrom = new Set()
+    rng = mulberry32(seed ^ 0x9e3779b9)
+    // Los bots arrancan escalonados para no decidir todos en el mismo instante.
+    nextBotAt = {}
+    board.players
+      .filter((player) => player !== PLAYER)
+      .forEach((bot, i) => {
+        nextBotAt[bot] = startsAt + BOT_START_MS + (i * BOT_MOVE_MS) / 3
+      })
     seedEl.textContent = String(seed)
     rechargeEl.disabled = false
     buildBoard()
@@ -272,9 +288,13 @@ export function mountTraining(root) {
   }
 
   function checkEnd() {
-    // Los rivales no se mueven, así que solo elimina el azul; el orden de eliminación
-    // no se guarda en el entrenamiento (los eliminados cuentan como simultáneos).
-    result = determineWinner(board, Date.now(), startsAt, endsAt)
+    // Registra a los jugadores que se acaban de quedar sin territorios (orden de eliminación).
+    for (const player of board.players) {
+      if (!eliminationOrder.includes(player) && !board.cells.some((cell) => cell.owner === player)) {
+        eliminationOrder.push(player)
+      }
+    }
+    result = determineWinner(board, Date.now(), startsAt, endsAt, eliminationOrder)
     if (result.finished) {
       clearInterval(timerId)
       selected = null
@@ -297,11 +317,35 @@ export function mountTraining(root) {
     }
   }
 
+  // Turno de los bots: cada uno juega cuando le toca (como mucho un movimiento por bot).
+  function playBots() {
+    const now = Date.now()
+    let moved = false
+    for (const bot of Object.keys(nextBotAt)) {
+      if (result.finished || now < nextBotAt[bot]) continue
+      nextBotAt[bot] = now + BOT_MOVE_MS + Math.round((rng() - 0.5) * 2 * BOT_JITTER_MS)
+      if (eliminationOrder.includes(bot)) continue
+      const move = chooseBotMove(board, bot, clock(), rng)
+      if (!move) continue
+      board = applyChanges(board, move.changes)
+      movedFrom.add(move.from.row * board.size + move.from.col)
+      moved = true
+      // Si el bot conquista mi origen seleccionado, la selección deja de valer.
+      if (selected && getCell(board, selected.row, selected.col).owner !== PLAYER) {
+        selected = null
+        setMessage('Te han conquistado la casilla seleccionada.', 'error')
+      }
+      checkEnd()
+    }
+    return moved
+  }
+
   function onTimer() {
+    const botMoved = playBots()
     checkEnd()
     updateTimer()
     // El tablero solo se repinta cuando cambia el tick (regeneración) o al acabar.
-    if (tickNow() !== renderedTick || result.finished) render()
+    if (botMoved || tickNow() !== renderedTick || result.finished) render()
   }
 
   function onCellClick(row, col) {
@@ -319,7 +363,7 @@ export function mountTraining(root) {
       const move = playMove(board, PLAYER, selected, target, clock())
       if (move.ok) {
         board = applyChanges(board, move.changes)
-        movedFrom = selected.row * board.size + selected.col
+        movedFrom.add(selected.row * board.size + selected.col)
         selected = null
         setMessage(describeMove(move), 'success')
         checkEnd()
@@ -398,13 +442,12 @@ export function mountTraining(root) {
         generator: isGenerator(board, row, col),
         mine: cell.owner === PLAYER,
       })
-      // Conquista o desgaste (los rivales no se mueven: cualquier bajada que no sea mi origen
-      // es un ataque mío).
-      const animation = cellAnimation(previousCells[index], { owner: cell.owner, energy }, index !== movedFrom)
+      // Conquista o desgaste: una bajada de energía que no sea un origen es un ataque.
+      const animation = cellAnimation(previousCells[index], { owner: cell.owner, energy }, !movedFrom.has(index))
       if (animation) pulse(el, animation)
       previousCells[index] = { owner: cell.owner, energy }
     })
-    movedFrom = -1
+    movedFrom.clear()
   }
 
   function renderScores(scores) {
@@ -453,13 +496,13 @@ export function mountTraining(root) {
       const rival = board.players.find((player) => player !== PLAYER)
       fillStats(sideEl.querySelector('[data-rival]'), scores[rival])
       const state = sideHeadEl.querySelector('[data-rival-state]')
-      state.textContent = scores[rival].territories === 0 ? 'Eliminado' : 'Estático'
-      state.title = scores[rival].territories === 0 ? '' : 'En el entrenamiento los rivales no se mueven'
+      state.textContent = scores[rival].territories === 0 ? 'Eliminado' : 'Bot experto'
+      state.title = scores[rival].territories === 0 ? '' : 'Rival controlado por la máquina (nivel experto)'
       return
     }
 
     // Clasificación en directo: supervivientes por puntos y eliminados tachados al final.
-    const ranking = result.finished ? result.ranking : rankPlayers(scores)
+    const ranking = result.finished ? result.ranking : rankPlayers(scores, eliminationOrder)
     sideEl.querySelector('[data-standings]').innerHTML = ranking
       .map(
         ({ player, position, points, eliminated }) => `

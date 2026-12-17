@@ -21,7 +21,9 @@ export function renderMenu(header, { path, user, onSignOut }) {
   const account = user
     ? `<span class="menu__user" title="${escapeHtml(user.username)}">${escapeHtml(user.username)}</span>
        <button type="button" class="btn btn--secondary btn--small" data-sign-out>Salir</button>`
-    : `<a class="btn btn--secondary btn--small" href="/login">Iniciar sesión</a>`
+    : path === '/login'
+      ? `<a class="btn btn--secondary btn--small" href="/registro">Crear cuenta</a>`
+      : `<a class="btn btn--secondary btn--small" href="/login">Iniciar sesión</a>`
 
   header.innerHTML = `
     <nav class="menu" aria-label="Principal">

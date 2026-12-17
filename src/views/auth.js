@@ -3,36 +3,88 @@
 
 import { auth } from '../api/auth.js'
 import { safeRedirect } from '../router.js'
-import '../styles/pages.css'
+import '../styles/auth.css'
+
+// Iconos de los campos (SVG propios, trazo de 2 px, decorativos).
+const svg = (body) =>
+  `<svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
+const ICONS = {
+  username: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  email: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+  password: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+}
+// Marca de un requisito (longitud): círculo vacío mientras falta y ✓ cuando se cumple.
+const CHECK =
+  '<svg class="field__check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m5 8.2 2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
 
 function field({ id, label, type = 'text', autocomplete, hint = '', minlength, maxlength }) {
   const limits = `${minlength ? ` minlength="${minlength}"` : ''}${maxlength ? ` maxlength="${maxlength}"` : ''}`
+  // Las contraseñas llevan un botón para mostrarlas u ocultarlas.
+  const reveal =
+    type === 'password'
+      ? `<button type="button" class="field__reveal" data-reveal="${id}" aria-controls="${id}" aria-pressed="false" aria-label="Mostrar contraseña">${svg(EYE)}</button>`
+      : ''
   return `
     <div class="field">
       <label class="field__label" for="${id}">${label}</label>
-      <input class="input" id="${id}" name="${id}" type="${type}" autocomplete="${autocomplete}"
-        required${limits} aria-describedby="${id}-error${hint ? ` ${id}-hint` : ''}" />
-      ${hint ? `<span class="field__hint" id="${id}-hint">${hint}</span>` : ''}
+      <div class="field__control${reveal ? ' field__control--reveal' : ''}">
+        ${ICONS[id] ?? ''}
+        <input class="input" id="${id}" name="${id}" type="${type}" autocomplete="${autocomplete}"
+          required${limits} aria-describedby="${id}-error${hint ? ` ${id}-hint` : ''}" />
+        ${reveal}
+      </div>
+      ${hint ? `<span class="field__hint" id="${id}-hint"${minlength ? ` data-min="${minlength}"` : ''}${maxlength ? ` data-max="${maxlength}"` : ''}>${minlength ? CHECK : ''}${hint}</span>` : ''}
       <span class="field__error" id="${id}-error"></span>
     </div>`
 }
 
-function authPage(outlet, { title, fields, submit, footer }) {
+function authPage(outlet, { title, lead, fields, submit, footer }) {
   outlet.innerHTML = `
     <section class="auth">
-      <form class="card auth__card" novalidate>
-        <p class="brand auth__brand" aria-hidden="true"><img class="brand__logo" src="/favicon.svg" alt="" width="48" height="48" />NUMWARS</p>
-        <h1 class="auth__title">${title}</h1>
+      <div class="auth__backdrop" aria-hidden="true"></div>
+      <form class="auth__card" novalidate>
+        <header class="auth__head">
+          <img class="auth__logo" src="/favicon.svg" alt="" width="64" height="64" />
+          <p class="auth__wordmark" aria-hidden="true">NUMWARS</p>
+          <h1 class="auth__title">${title}</h1>
+          <p class="auth__lead">${lead}</p>
+        </header>
         <p class="auth__alert" role="alert" data-form-error hidden></p>
         <fieldset class="auth__fields">
           <legend class="visually-hidden">${title}</legend>
           ${fields.map(field).join('')}
-          <button type="submit" class="btn btn--primary btn--block" data-submit>${submit}</button>
+          <button type="submit" class="btn btn--primary btn--block auth__submit" data-submit>${submit}</button>
         </fieldset>
         <p class="auth__footer">${footer}</p>
       </form>
     </section>`
-  return outlet.querySelector('form')
+  const form = outlet.querySelector('form')
+  // Mostrar u ocultar la contraseña (solo cambia el tipo del campo; no toca los datos).
+  for (const button of form.querySelectorAll('[data-reveal]')) {
+    button.addEventListener('click', () => {
+      const input = form.elements[button.dataset.reveal]
+      const show = input.type === 'password'
+      input.type = show ? 'text' : 'password'
+      button.setAttribute('aria-pressed', String(show))
+      button.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña')
+    })
+  }
+  // Requisitos de longitud en verde cuando se cumplen, mientras se escribe. Solo es una ayuda
+  // visual: la validación del envío no cambia (checkRequired, mensajes y Supabase Auth).
+  for (const hint of form.querySelectorAll('.field__hint[data-min]')) {
+    const input = form.elements[hint.id.replace(/-hint$/, '')]
+    const min = Number(hint.dataset.min)
+    const max = Number(hint.dataset.max) || Infinity
+    input.addEventListener('input', () => {
+      const length = input.name === 'password' ? input.value.length : input.value.trim().length
+      hint.dataset.state = !input.value ? '' : length >= min && length <= max ? 'ok' : 'pending'
+    })
+  }
+  form.addEventListener('reset', () => {
+    for (const hint of form.querySelectorAll('.field__hint[data-state]')) hint.dataset.state = ''
+  })
+  return form
 }
 
 // Marca o limpia el error de un campo (error asociado con aria-describedby).
@@ -100,6 +152,7 @@ export function mountLogin(outlet, { query, navigate }) {
   const names = ['email', 'password']
   const form = authPage(outlet, {
     title: 'Inicia sesión',
+    lead: 'Entra para jugar partidas en línea y subir en el ranking.',
     fields: [
       { id: 'email', label: 'Correo', type: 'email', autocomplete: 'email' },
       { id: 'password', label: 'Contraseña', type: 'password', autocomplete: 'current-password' },
@@ -129,6 +182,7 @@ export function mountRegister(outlet, { navigate }) {
   const names = ['username', 'email', 'password']
   const form = authPage(outlet, {
     title: 'Crear cuenta',
+    lead: 'Crea tu cuenta para jugar en línea y aparecer en el ranking.',
     fields: [
       {
         id: 'username',

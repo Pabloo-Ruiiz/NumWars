@@ -1,33 +1,5 @@
-/* Páginas de acceso, ranking y 404 (secciones 8 y 10). El lobby está en lobby.css. */
+/* Páginas de ranking y 404 (sección 10). El lobby está en lobby.css y el acceso en auth.css. */
 
-/* Login y registro: tarjeta centrada sobre un patrón sutil de la matriz */
-.auth {
-  min-height: calc(100vh - 80px);
-  display: grid;
-  place-items: center;
-  padding: var(--space-6) var(--page-margin);
-  background-image:
-    repeating-linear-gradient(0deg, transparent 0 46px, rgb(38 54 75 / 0.35) 46px 48px),
-    repeating-linear-gradient(90deg, transparent 0 46px, rgb(38 54 75 / 0.35) 46px 48px);
-}
-
-.auth__card {
-  width: min(100%, 400px);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.auth__brand {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-3);
-}
-
-.auth__brand .brand__logo { width: 48px; height: 48px; }
-.auth__title { text-align: center; }
-.auth__footer { text-align: center; font-size: var(--text-sm); }
 
 
 /* Pestañas */
@@ -109,30 +81,6 @@
   color: var(--color-error);
 }
 
-.auth__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.auth__fields:disabled { opacity: 0.7; }
-
-.auth__alert {
-  padding: var(--space-3);
-  border: 1px solid var(--color-error);
-  border-radius: var(--radius-control);
-  color: var(--color-error);
-  font-size: var(--text-sm);
-}
-
-.auth__alert[data-kind='success'] {
-  border-color: var(--color-success);
-  color: var(--color-success);
-}
 
 
 .table .is-me { background: var(--color-bg); }

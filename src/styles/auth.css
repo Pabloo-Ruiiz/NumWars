@@ -1,0 +1,396 @@
+/* Login y registro (/login, /registro): tarjeta translúcida centrada sobre el logo de NumWars.
+   El fondo tiene tres capas: la luz de las cuatro facciones, el logo grande y la matriz del
+   tablero, que se desvanece hacia los bordes. */
+
+.auth {
+  /* Tamaño del logo del fondo: grande, pero sin llegar a la tarjeta en ordenador. */
+  --logo-size: min(64vmin, 36vw, 600px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  /* Alto de la ventana menos la cabecera del sitio: el formulario queda centrado sin scroll. */
+  min-height: calc(100svh - 69px);
+  padding: var(--space-6) var(--page-margin);
+  overflow: hidden;
+}
+
+/* ---- Fondo ---------------------------------------------------------------------------- */
+
+.auth__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Luz suave detrás de la tarjeta, luz de las facciones alrededor del logo (abajo a la
+     derecha) y la esquina opuesta más oscura, para que la diagonal lleve la vista al logo. */
+  background:
+    radial-gradient(circle at 50% 50%, rgb(59 130 246 / 0.1), transparent 34%),
+    radial-gradient(circle at 78% 66%, rgb(59 130 246 / 0.16), transparent 30%),
+    radial-gradient(circle at 92% 66%, rgb(167 139 250 / 0.14), transparent 28%),
+    radial-gradient(circle at 92% 94%, rgb(251 146 60 / 0.14), transparent 28%),
+    radial-gradient(circle at 76% 96%, rgb(244 114 182 / 0.14), transparent 28%),
+    radial-gradient(ellipse 80% 70% at 0% 0%, rgb(5 9 18 / 0.6), transparent 70%),
+    var(--color-bg);
+}
+
+/* Logo grande en la esquina inferior derecha, fuera de la tarjeta, con su propio halo.
+   Se sale un poco por el borde para dar sensación de escala sin tapar el formulario. */
+.auth__backdrop::before {
+  content: '';
+  position: absolute;
+  right: calc(var(--logo-size) * -0.08);
+  bottom: calc(var(--logo-size) * -0.1);
+  width: var(--logo-size);
+  aspect-ratio: 1;
+  background: url('/favicon.svg') center / contain no-repeat;
+  opacity: 0.42;
+  filter: saturate(1.2) drop-shadow(0 0 48px rgb(59 130 246 / 0.35));
+  animation: auth-logo-in 1100ms var(--ease-out) both;
+}
+
+/* Matriz del tablero, más visible en el centro y desvanecida hacia los bordes. */
+.auth__backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 46px, rgb(148 163 184 / 0.07) 46px 47px),
+    repeating-linear-gradient(90deg, transparent 0 46px, rgb(148 163 184 / 0.07) 46px 47px);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 20%, transparent 75%);
+}
+
+/* Sin «to»: termina en la opacidad de cada tamaño de pantalla. */
+@keyframes auth-logo-in {
+  from { opacity: 0; transform: scale(0.94); }
+}
+
+/* ---- Tarjeta -------------------------------------------------------------------------- */
+
+.auth__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(100%, 420px);
+  padding: var(--space-6) 36px 28px;
+  border: 1px solid rgb(148 163 184 / 0.14);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgb(20 32 51 / 0.78), rgb(12 20 34 / 0.82));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 0 0 1px rgb(0 0 0 / 0.35),
+    0 40px 80px -32px rgb(0 0 0 / 0.95),
+    0 16px 32px -20px rgb(0 0 0 / 0.7);
+  animation: auth-card-in 520ms var(--ease-out) both;
+}
+
+/* Filo superior con los colores de las cuatro facciones. */
+.auth__card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 24%;
+  right: 24%;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(
+    90deg,
+    var(--color-blue) 0 25%,
+    var(--color-purple) 25% 50%,
+    var(--color-orange) 50% 75%,
+    var(--color-pink) 75% 100%
+  );
+}
+
+@keyframes auth-card-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.auth__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.auth__logo {
+  display: block;
+  width: 60px;
+  height: 60px;
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.55));
+}
+
+.auth__wordmark {
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  color: var(--color-text-muted);
+}
+
+.auth__title {
+  margin-top: var(--space-2);
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.auth__lead {
+  max-width: 32ch;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-wrap: balance;
+}
+
+/* ---- Campos --------------------------------------------------------------------------- */
+
+.auth__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.auth__fields:disabled { opacity: 0.75; }
+
+.auth .field { gap: 6px; }
+
+.auth .field__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: #d5deea;
+}
+
+.field__control { position: relative; }
+
+.field__icon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: #7b8ca5;
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: color var(--duration-base) var(--ease);
+}
+
+.auth .input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-4) 0 44px;
+  border: 1px solid #2b3d55;
+  border-radius: 10px;
+  background: rgb(8 14 26 / 0.72);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  caret-color: var(--color-blue);
+  transition:
+    border-color var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease),
+    background-color var(--duration-base) var(--ease);
+}
+
+.field__control--reveal .input { padding-right: 52px; }
+
+.auth .input:hover { border-color: #46607f; }
+
+/* Foco: borde azul y halo; el icono también se enciende. */
+.auth .input:focus,
+.auth .input:focus-visible {
+  outline: none;
+  border-color: var(--color-blue);
+  background: rgb(8 14 26 / 0.9);
+  box-shadow: 0 0 0 4px rgb(59 130 246 / 0.22);
+}
+
+.field__control:focus-within .field__icon { color: var(--color-blue); }
+
+.auth .input[aria-invalid='true'] {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 4px rgb(248 113 113 / 0.14);
+}
+
+.field__control:has([aria-invalid='true']) .field__icon { color: var(--color-error); }
+
+/* Autorrelleno del navegador con los colores del formulario. */
+.auth .input:-webkit-autofill,
+.auth .input:-webkit-autofill:hover,
+.auth .input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-text);
+  box-shadow: inset 0 0 0 100px #0c1626, 0 0 0 4px rgb(59 130 246 / 0);
+  transition: background-color 9999s;
+}
+
+/* Mostrar u ocultar contraseña */
+.field__reveal {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #7b8ca5;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease);
+}
+
+.field__reveal .field__icon { position: static; transform: none; }
+.field__reveal:hover { color: var(--color-text); background: rgb(255 255 255 / 0.05); }
+.field__reveal[aria-pressed='true'] .field__icon { color: var(--color-blue); }
+
+.auth .field__hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: #93a3b9;
+  transition: color var(--duration-base) var(--ease);
+}
+
+/* Requisito de longitud: círculo vacío, ámbar mientras falta y ✓ verde cuando se cumple. */
+.field__check { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.field__check path {
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: center;
+  transition: opacity var(--duration-base) var(--ease), transform var(--duration-base) var(--ease-out);
+}
+
+.field__hint[data-state='pending'] { color: #e5b454; }
+.field__hint[data-state='ok'] { color: var(--color-success); }
+.field__hint[data-state='ok'] .field__check path { opacity: 1; transform: scale(1); }
+.auth .field__error:empty { display: none; }
+
+/* ---- Botón de acceso ------------------------------------------------------------------ */
+
+.auth__submit {
+  position: relative;
+  min-height: 50px;
+  margin-top: var(--space-2);
+  border-radius: 10px;
+  font-size: var(--text-md);
+  letter-spacing: 0.01em;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.auth__submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 14px 28px -12px rgb(59 130 246 / 0.95);
+}
+
+.auth__submit:active:not(:disabled) { transform: translateY(1px); }
+
+/* Enviando: indicador giratorio junto al texto («Entrando…»). */
+.auth__card[aria-busy='true'] .auth__submit::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: auth-spin 700ms linear infinite;
+}
+
+.auth__card[aria-busy='true'] .auth__fields:disabled { opacity: 1; }
+.auth__card[aria-busy='true'] .auth__submit:disabled { opacity: 0.85; cursor: progress; }
+
+@keyframes auth-spin {
+  to { transform: rotate(1turn); }
+}
+
+/* ---- Avisos y pie --------------------------------------------------------------------- */
+
+.auth__alert {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid rgb(248 113 113 / 0.45);
+  border-radius: 10px;
+  background: rgb(248 113 113 / 0.08);
+  color: #fca5a5;
+  font-size: var(--text-sm);
+  animation: auth-card-in 240ms var(--ease-out);
+}
+
+.auth__alert[data-kind='success'] {
+  border-color: rgb(52 211 153 / 0.45);
+  background: rgb(52 211 153 / 0.08);
+  color: var(--color-success);
+}
+
+.auth__footer {
+  padding-top: var(--space-4);
+  border-top: 1px solid rgb(148 163 184 / 0.12);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.auth__footer a {
+  margin-left: 2px;
+  color: #7fb0ff;
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.auth__footer a:hover { text-decoration: underline; }
+
+/* ---- Responsive ----------------------------------------------------------------------- */
+
+/* Ventanas bajas: tarjeta más compacta para que el registro (3 campos) quepa sin scroll.
+   La palabra NUMWARS ya está en la cabecera del sitio: aquí se omite. */
+@media (max-height: 880px) {
+  .auth { padding-block: var(--space-4); }
+  .auth__card { gap: var(--space-4); padding-top: var(--space-5); padding-bottom: var(--space-4); }
+  .auth__logo { width: 44px; height: 44px; }
+  .auth__wordmark { display: none; }
+  .auth__title { margin-top: var(--space-3); font-size: var(--text-xl); }
+  .auth__lead { margin-top: var(--space-1); }
+  .auth__fields { gap: var(--space-3); }
+  .auth .input { min-height: 46px; }
+  .auth__submit { min-height: 48px; margin-top: var(--space-1); }
+  .auth__footer { padding-top: var(--space-3); }
+}
+
+/* Móvil: la cabecera del sitio ocupa dos filas; la tarjeta usa casi todo el ancho. */
+@media (max-width: 639px) {
+  .auth {
+    min-height: calc(100svh - 122px);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  /* En móvil la tarjeta ocupa casi todo: el logo asoma por la esquina, más tenue. */
+  .auth { --logo-size: 62vw; }
+  .auth__backdrop::before { opacity: 0.3; }
+  .auth__card { padding: var(--space-5) var(--space-5) var(--space-4); border-radius: 18px; }
+  .auth__title { font-size: var(--text-xl); }
+}
+
+/* Móvil bajo (667 px): sin la frase de introducción para que el registro quepa sin scroll. */
+@media (max-width: 639px) and (max-height: 720px) {
+  .auth__lead { display: none; }
+  .auth__logo { width: 36px; height: 36px; }
+  .auth__title { margin-top: var(--space-2); }
+  .auth__card { gap: var(--space-3); padding-top: var(--space-4); }
+  .auth .field__label { font-size: var(--text-xs); }
+  .auth { padding-block: var(--space-2); }
+  .auth__footer { padding-top: var(--space-2); }
+}
