@@ -276,17 +276,6 @@ kbd {
 
 /* Panel de resultado de la partida en línea */
 .result:focus { outline: none; }
-.result[data-outcome='win'] .result__title { color: var(--color-success); }
-.result[data-outcome='loss'] .result__title { color: var(--color-error); }
-.result__table { max-width: 560px; }
-.result__table th[scope='row'] { font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--color-text); font-size: var(--text-sm); }
-.result__row.is-me { background: var(--color-bg); }
-
-.faction { font-weight: 700; }
-.faction--blue { color: var(--color-blue); }
-.faction--orange { color: var(--color-orange); }
-.faction--purple { color: var(--color-purple); }
-.faction--pink { color: var(--color-pink); }
 
 /* Ayuda plegable: abierta en pantallas grandes, plegada en móvil (lo decide la vista). */
 .help-box > summary {

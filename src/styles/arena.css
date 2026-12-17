@@ -842,22 +842,195 @@
 }
 
 .game--live .result__card {
-  width: min(100%, 520px);
+  /* Color del resultado: verde si ganas, ámbar si empatas y rojo si pierdes. */
+  --outcome: var(--color-error);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  width: min(100%, 480px);
   margin: auto; /* centrada, y si no cabe se desplaza sin cortar el título */
-  padding: var(--space-6) var(--space-5) var(--space-5);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  overflow: hidden;
   border: 1px solid #34485f;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #172539, #0f1a2a);
-  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.9);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--outcome) 16%, transparent), transparent 70%),
+    linear-gradient(180deg, #172539, #0f1a2a);
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.9), 0 0 0 1px color-mix(in srgb, var(--outcome) 12%, transparent);
+  text-align: center;
   animation: result-rise 360ms var(--ease-out) both;
 }
 
-.result__reason { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
-.result__title { text-shadow: 0 0 28px currentColor; }
-.game--live .result__table { width: 100%; }
-.result__table .faction-chip { width: 20px; height: 20px; margin-right: var(--space-2); font-size: 0.625rem; vertical-align: middle; }
-.result__player { vertical-align: middle; }
+.result[data-outcome='win'] .result__card { --outcome: var(--color-success); }
+.result[data-outcome='draw'] .result__card { --outcome: var(--color-special); }
 
+/* Medalla con mi posición final. */
+.result__medal {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border: 2px solid var(--outcome);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--outcome) 30%, #172539), #0f1a2a 75%);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--outcome) 12%, transparent), 0 0 32px -6px var(--outcome);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  animation: medal-in 520ms var(--ease-out) 120ms both;
+}
+
+.game--live .result__title {
+  margin-top: var(--space-1);
+  color: var(--outcome);
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  line-height: 1;
+  text-shadow: 0 0 28px color-mix(in srgb, var(--outcome) 55%, transparent);
+}
+
+.result__reason { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+/* Clasificación: una fila por jugador (todos contra todos). */
+.result__list {
+  display: grid;
+  gap: 6px;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.result__entry--blue { --faction: var(--color-blue); }
+.result__entry--orange { --faction: var(--color-orange); }
+.result__entry--purple { --faction: var(--color-purple); }
+.result__entry--pink { --faction: var(--color-pink); }
+
+.result__entry {
+  display: grid;
+  grid-template-columns: 2.4ch auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: 6px var(--space-3);
+  border: 1px solid rgb(52 72 95 / 0.6);
+  border-radius: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--faction) 12%, transparent), transparent 70%), rgb(11 18 32 / 0.55);
+  animation: entry-in 320ms var(--ease-out) both;
+}
+
+.result__entry:nth-child(2) { animation-delay: 60ms; }
+.result__entry:nth-child(3) { animation-delay: 120ms; }
+.result__entry:nth-child(4) { animation-delay: 180ms; }
+
+.result__entry.is-me { border-color: color-mix(in srgb, var(--faction) 60%, transparent); }
+.result__entry.is-eliminated { opacity: 0.55; }
+
+.result__pos {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.result__entry.is-first .result__pos { color: var(--color-special); }
+
+.result__who { display: flex; flex-direction: column; min-width: 0; }
+
+.result__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 700;
+}
+
+.result__name-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.result__you {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--faction) 60%, transparent);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.result__detail {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.result__points {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.result__unit { font-family: var(--font-ui); font-size: 0.6875rem; font-weight: 600; color: var(--color-text-muted); }
+
+/* Duelo: cara a cara simétrico, un jugador a cada lado y «VS» en el centro. */
+.result__list--duel {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.result__list--duel::before {
+  content: 'VS';
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+
+.result__list--duel .result__entry {
+  grid-row: 1;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 6px;
+  padding: var(--space-3) var(--space-2);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--faction) 16%, transparent), transparent 75%), rgb(11 18 32 / 0.55);
+}
+
+.result__list--duel .result__entry:first-child { grid-column: 1; }
+.result__list--duel .result__entry:last-child { grid-column: 3; }
+.result__list--duel .faction-chip { width: 36px; height: 36px; font-size: var(--text-sm); }
+.result__list--duel .result__who { align-items: center; max-width: 100%; }
+.result__list--duel .result__name { justify-content: center; }
+.result__list--duel .result__points { font-size: 1.75rem; line-height: 1; }
+.result__list--duel .result__entry.is-first {
+  border-color: color-mix(in srgb, var(--color-special) 55%, transparent);
+  box-shadow: 0 0 28px -12px var(--color-special);
+}
+
+/* Acciones: los dos botones del mismo ancho. */
+.game--live .result__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.game--live .result__actions .btn { width: 100%; }
+
+@keyframes medal-in { from { opacity: 0; transform: scale(0.6); } }
+@keyframes entry-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes result-fade { from { opacity: 0; } }
 @keyframes result-rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 
@@ -866,6 +1039,8 @@
   .player-card,
   .game--live .result,
   .game--live .result__card,
+  .result__medal,
+  .result__entry,
   .live-pill__dot,
   .arena-panel--aux .help,
   .arena-panel--aux .legend__list,
@@ -1047,16 +1222,21 @@
   .game--live .arena-panel--aux { padding: 2px var(--space-3); }
   .match-mode { min-width: 0; padding: 0 var(--space-3); overflow: hidden; }
   .match-mode__swatch { display: none; }
-  .result__energy,
-  .result__territories { display: none; }
   /* El resultado ocupa toda la pantalla: en la columna del tablero no cabría. */
   .game--live .result { position: fixed; inset: 0; z-index: 50; border-radius: 0; }
   .game--live:has(.result:not([hidden])) { z-index: 30; } /* por encima de la cabecera */
-  .game--live .result__card { padding: var(--space-5) var(--space-3) var(--space-4); }
+  .game--live .result__card { padding: var(--space-4) var(--space-3); gap: var(--space-2); }
+  .result__medal { width: 52px; height: 52px; font-size: 1.25rem; }
+  .result__entry { gap: var(--space-2); padding: 6px var(--space-2); }
+  .result__list--duel .result__points { font-size: 1.5rem; }
+  .result__reason { font-size: var(--text-xs); }
+  .game--live .result__actions .btn { padding-inline: var(--space-2); white-space: nowrap; }
 }
 
 @media (max-width: 399px) {
   .match-mode__meta { display: none; }
+  .result__extra { display: none; }
+  .game--live .result__actions .btn { font-size: var(--text-sm); }
 }
 
 /* Ventanas bajas: el mismo cálculo con menos margen (va al final para ganar a la regla de

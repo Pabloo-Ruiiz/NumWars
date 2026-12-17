@@ -96,21 +96,11 @@ export function mountGame(outlet, { params, navigate }) {
 
           <section class="result" data-result hidden aria-labelledby="result-title" tabindex="-1">
             <div class="result__card">
+              <span class="result__medal tabular" data-result-medal aria-hidden="true"></span>
               <h2 class="result__title" id="result-title" data-result-title></h2>
               <p class="result__reason" data-result-reason></p>
-              <table class="table result__table">
-                <caption class="visually-hidden">Clasificación final</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">Jugador</th>
-                    <th scope="col" class="num">Puntos</th>
-                    <th scope="col" class="num result__territories">Territorios</th>
-                    <th scope="col" class="num result__energy">Energía</th>
-                  </tr>
-                </thead>
-                <tbody data-result-rows></tbody>
-              </table>
+              <h3 class="visually-hidden">Clasificación final</h3>
+              <ol class="result__list" data-result-rows></ol>
               <div class="result__actions">
                 <a class="btn btn--secondary" href="/">Volver al lobby</a>
                 <button type="button" class="btn btn--primary" data-new-game>Nueva partida</button>
@@ -618,19 +608,32 @@ export function mountGame(outlet, { params, navigate }) {
     const title =
       me.position === 1 ? (shared ? 'Empate' : 'Victoria') : players.length === 2 ? 'Derrota' : `Posición ${me.position}`
     resultEl.dataset.outcome = title === 'Victoria' ? 'win' : title === 'Empate' ? 'draw' : 'loss'
+    $('[data-result-medal]').textContent = `${me.position}º`
     $('[data-result-title]').textContent = title
+    const ending =
+      reason === 'elimination' ? 'Fin por eliminación' : reason === 'time' ? 'Fin del tiempo' : 'Resultado registrado'
+    const { size } = getModeConfig(game.mode)
     $('[data-result-reason]').textContent =
-      reason === 'elimination' ? 'Fin por eliminación.' : reason === 'time' ? 'Fin del tiempo.' : 'Resultado registrado.'
-    $('[data-result-rows]').innerHTML = rows
+      `${ending} · ${game.mode === MODE.FFA ? 'Todos contra todos' : 'Duelo'} ${size} × ${size}`
+
+    // Duelo: cara a cara en el orden de los asientos (azul a la izquierda, como el marcador).
+    // Todos contra todos: clasificación por posición.
+    const duel = rows.length === 2
+    const ordered = duel ? sync.official.players.map((color) => rows.find((row) => row.color === color)) : rows
+    const listEl = $('[data-result-rows]')
+    listEl.classList.toggle('result__list--duel', duel)
+    listEl.innerHTML = ordered
       .map(
         (row) => `
-        <tr class="result__row result__row--${row.color}${row.color === myColor ? ' is-me' : ''}">
-          <td>${row.position}</td>
-          <th scope="row">${chip(row.color)}${playerName(row.color)}${row.color === myColor ? ' <span class="muted">(tú)</span>' : ''}</th>
-          <td class="num">${row.eliminated ? '—' : row.points}</td>
-          <td class="num result__territories">${row.eliminated ? 'Eliminado' : row.territories}</td>
-          <td class="num result__energy">${row.eliminated ? '—' : row.energy}</td>
-        </tr>`,
+        <li class="result__entry result__entry--${row.color}${row.color === myColor ? ' is-me' : ''}${row.position === 1 ? ' is-first' : ''}${row.eliminated ? ' is-eliminated' : ''}">
+          <span class="result__pos tabular">${row.position}º</span>
+          ${chip(row.color)}
+          <span class="result__who">
+            <span class="result__name"><span class="result__name-text">${username(row.color)}</span>${row.color === myColor ? '<span class="result__you">Tú</span>' : ''}</span>
+            <span class="result__detail">${LABEL[row.color]}${row.eliminated ? ' · Eliminado' : `<span class="result__extra"> · ${row.territories} terr. · ${row.energy} energía</span>`}</span>
+          </span>
+          <span class="result__points tabular">${row.eliminated ? '—' : row.points}<span class="result__unit">pts</span></span>
+        </li>`,
       )
       .join('')
     resultEl.hidden = false
@@ -640,8 +643,6 @@ export function mountGame(outlet, { params, navigate }) {
 
   // ---- Pintado -----------------------------------------------------------------
 
-  const playerName = (color) =>
-    `<span class="result__player"><span class="faction faction--${color}">${LABEL[color]}</span> ${escapeHtml(byColor[color]?.username ?? '')}</span>`
   const username = (color) => escapeHtml(byColor[color]?.username ?? '—')
 
   // Modalidad en la cabecera (Duelo 7 × 7 o Todos contra todos 9 × 9).
